@@ -32,6 +32,7 @@ pub struct Prefs {
     pub root: PathBuf,
     pub client: String,
     pub engine: String,
+    pub auto_engine: bool,
     pub model: String,
     pub decode: String,
     pub context: u32,
@@ -48,6 +49,7 @@ impl Prefs {
         }
 
         if p.engine.is_empty() {
+            p.auto_engine = true;
             p.engine = if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
                 "llama-metal"
             } else {
@@ -267,7 +269,7 @@ impl Library {
             })
         }
         json!({"root":self.prefs.root,"defaultRoot":root(),"model":self.prefs.model,"engine":self.prefs.engine,"client":self.prefs.client,"context":self.prefs.context,
-            "mtp":self.prefs.decode=="mtp","hw":self.hw,"rows":rows,"active":status(),"engines":engine::options(&self.hw),"clients":clients})
+            "autoEngine":self.prefs.auto_engine,"mtp":self.prefs.decode=="mtp","hw":self.hw,"rows":rows,"active":status(),"engines":engine::options(&self.hw),"clients":clients,"managed":crate::discovery::managed::options()})
     }
 }
 pub fn status() -> Value {
@@ -383,6 +385,12 @@ impl App {
                     v["page"].as_u64().unwrap_or(1)
                 )?));
             }
+            "installManaged" => return crate::discovery::managed::install(field(v, "repo")),
+            "releasePackages" => {
+                let (tag, files) = crate::discovery::setup::latest(field(v, "repo"))?;
+                return Ok(json!({"tag":tag, "files":files}));
+            }
+            "saveRelease" => return crate::discovery::setup::save(v, progress),
             "packages" => {
                 return Ok(json!(crate::discovery::packages(
                     field(v, "section"),
@@ -598,6 +606,7 @@ impl App {
                         "mtp":engine::supports_mtp(&e.id),"estimate":hardware::estimate(&m,&l.hw,&e.id,ctx,mtp&&m.mtp&&engine::supports_mtp(&e.id))})
                     })
                     .collect::<Vec<_>>();
+                let recommended = engine::recommend(&l.hw, &engines);
                 let path = l
                     .installed
                     .iter()
@@ -609,7 +618,7 @@ impl App {
                     .find(|i| i.model.id == id)
                     .is_some_and(updates::has_previous);
                 return Ok(
-                    json!({"model":m,"row":l.row(&m),"engines":engines,"path":path,"previous":previous}),
+                    json!({"model":m,"row":l.row(&m),"engines":engines,"recommended":recommended,"path":path,"previous":previous}),
                 );
             }
             "messages" | "chat" | "clear" => {
@@ -693,6 +702,7 @@ impl App {
             l.prefs.model = m.id.clone();
             if op == "start" {
                 l.prefs.engine = engine.into();
+                l.prefs.auto_engine = v["autoEngine"] == true;
                 if m.kind == "text" {
                     l.prefs.client = client.into()
                 }

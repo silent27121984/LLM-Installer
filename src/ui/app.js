@@ -15,7 +15,7 @@ const fitIcon={good:'circle-check',estimate:'circle-check',tight:'info',low:'tri
 let state,detail,sel,engine,client,ctx,mtp,active,token='',view='catalog',cat='',fit=false,query='',nextPage=1,matchIds=null
 let busy='',updating=0,seq=0,current=0,results=[],shown=0,noticeTimer,lastChat='',searchGen=0
 
-let newest=false,engineFilter=null,profileKey=""
+let newest=false,engineFilter=null,profileKey="",autoEngine=false
 let models=new Map(),pending=new Map(),scores=[],resolved=new Set()
 function call(op,params={},onDelta){
   return new Promise((ok,fail)=>{
@@ -94,7 +94,7 @@ function merge(rows){
 function setState(data,init=false){
   if(!data)return
   state=data;active=data.active;models.clear();merge(data.rows)
-  if(init){sel=data.model;engine=data.engine;client=data.client;ctx=data.context;mtp=data.mtp}
+  if(init){sel=data.model;engine=data.engine;autoEngine=data.autoEngine===true;client=data.client;ctx=data.context;mtp=data.mtp}
   if(!models.has(sel))sel=models.keys().next().value
   if(!data.clients.some(c=>c.id===client&&!c.blocked))client='chat'
   renderNav()
@@ -202,7 +202,7 @@ async function lookup(more=false){
   renderNav();filterRows(!more)
   if(!more&&results.length)await selectModel(results[0].id)
 }
-function params(){return {model:sel,context:ctx,mtp,engine,client}}
+function params(){return {model:sel,context:ctx,mtp,engine,autoEngine,client}}
 async function selectModel(id,keep=false,resolveOnline=true){
   if(!id)return
   const turn=++current
@@ -214,8 +214,10 @@ async function selectModel(id,keep=false,resolveOnline=true){
   const receive=d=>{
     if(turn!==current)return
     detail=d;models.set(sel,d.row)
-    if(profileKey&&engineFilter?.has(sel)&&d.engines.some(e=>e.id===profileKey&&!e.blocked))engine=profileKey
+    if(autoEngine)engine=d.recommended||''
+    else if(profileKey&&engineFilter?.has(sel)&&d.engines.some(e=>e.id===profileKey&&!e.blocked))engine=profileKey
     if(d.engines.find(e=>e.id===engine)?.blocked!==''||!d.engines.some(e=>!e.blocked))engine=d.engines.find(e=>!e.blocked)?.id||''
+    if(engine.endsWith('strata')&&ctx<8192)ctx=8192
     if(!d.model.mtp||!d.engines.find(e=>e.id===engine)?.mtp)mtp=false
     if(client==='codex'&&!engine.startsWith('llama-'))client='chat'
     settings(keep)
@@ -248,7 +250,9 @@ function settings(keep=false){
   let summary=`<div class="summary"><h2>${esc(title)}</h2>
   ${m.url?`<button data-do="origin" title="${esc(m.repo)}">${ico('arrow-up-right')}<span class="trunc">${esc(m.repo)}</span></button>`:`<span class="dim">${tr('Локальный файл')}</span>`}
   <div class="tags"><span class="chip">${esc(m.quant||r.ext)}</span>${r.bits?num(r.bits,2)+' '+tr('бит')+' · ':''}${size(m.size)}${d.path?'<span class="installed">'+ico('circle-check')+`${tr('На диске')}</span>`:''}</div>${versionPanel(d)}</div>`
-  let fieldsHtml=fields(tr('Движок'),`<select id="engine" aria-label="${tr('Движок')}" ${busy||!chosen?'disabled':''}>${chosen?'':option('',tr('Только скачивание'),'')}${choices.map(e=>option(e.id,engineName(e.id)+(e.blocked?' · '+tr('недоступен'):''),engine,e.blocked)).join('')}</select>`,btn('compare',null,tr('Сравнить'),''))
+  const selectedEngine=autoEngine?'auto':engine
+  const automatic=chosen?option('auto',tr('Авто')+' · '+engineName(d.recommended||engine),selectedEngine):option('',tr('Только скачивание'),'')
+  let fieldsHtml=fields(tr('Движок'),`<select id="engine" aria-label="${tr('Движок')}" ${busy||!chosen?'disabled':''}>${automatic}${choices.map(e=>option(e.id,engineName(e.id)+(e.blocked?' · '+tr('недоступен'):''),selectedEngine,e.blocked)).join('')}</select>`,btn('compare',null,tr('Сравнить'),''))
   if(!chosen){
     const why=(r.ext==='BASALT'||r.ext==='STRATA'?choices.find(e=>e.id===r.ext.toLowerCase())?.blocked:choices.find(e=>e.blocked)?.blocked)||tr('Автоматический запуск для этого формата пока не поддерживается.')
     fieldsHtml+=`<div class="dim">${esc(tr(why))}${/[.!?]$/.test(why)?'':'.'} ${tr('Веса можно сохранить на диск.')}</div>`
@@ -455,6 +459,10 @@ async function click(e){
     case 'moreComponents':return queryProjects(true)
     case 'package':return packageDialog(k)
     case 'savePackage':return savePackage()
+    case 'findSetup':return findSetup(k)
+    case 'manageSetup':return managedSetup(k,false)
+    case 'installManaged':return managedSetup(k,true)
+    case 'saveSetup':return saveSetup(Number(k))
     case 'showExisting':{
       const p=directory[view];p.q=state[view].find(s=>s.id===k)?.name||'';$('componentSearch').value=p.q;applyFilter('auto');return
     }
@@ -468,7 +476,7 @@ async function click(e){
       note(title+' · '+tr('Отбор по формату и семейству. Совместимость с ПК проверяется отдельно.'))
       filterRows()
       if(results[0]){
-        engine=k
+        autoEngine=false;engine=k
         await selectModel(results[0].id)
         if(engine!==k)note(title+' · '+tr('Сборки для этого движка. Запуск выбранного профиля на этом ПК недоступен.'))
       }
@@ -491,7 +499,7 @@ async function click(e){
       }
       return
     }
-    case 'chooseEngine':profileKey='';engine=k;if(engine.endsWith('strata')&&ctx<8192)ctx=8192;await selectModel(sel,true);if(view==='engines')otherView();return
+    case 'chooseEngine':profileKey='';autoEngine=false;engine=k;if(engine.endsWith('strata')&&ctx<8192)ctx=8192;await selectModel(sel,true);if(view==='engines')otherView();return
     case 'chooseClient':client=k;settings(true);if(view==='clients')otherView();return
     case 'chatMode':client='chat';settings(true);return go('catalog')
     case 'send':return send()
@@ -521,7 +529,7 @@ $('scroll').onscroll=()=>{const el=$('scroll');if(el.scrollTop+el.clientHeight>e
 document.addEventListener('input',e=>{if(e.target.id==='componentSearch'){directory[view].q=e.target.value;applyFilter(directory[view].filter||'all');return}if(['token','access'].includes(e.target.id)){token=e.target.value;if(e.target.id==='access'&&$('token'))$('token').value=token}})
 document.addEventListener('change',async e=>{
   const id=e.target.id,v=e.target.value
-  if(id==='engine'){engine=v;profileKey=''}
+  if(id==='engine'){autoEngine=v==='auto';if(!autoEngine)engine=v;profileKey=''}
   else if(id==='client')client=v
   else if(id==='ctx')ctx=Number(v)
   else if(id==='mtp')mtp=e.target.checked

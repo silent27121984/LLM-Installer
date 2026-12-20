@@ -33,6 +33,97 @@ pub fn timestamp() -> u128 {
 pub fn options(hw: &Hardware) -> Vec<OptionInfo> {
     releases::available(hw)
 }
+
+// Only rank profiles that have passed the model and hardware checks.
+pub fn recommend<'a>(hw: &Hardware, profiles: &'a [serde_json::Value]) -> Option<&'a str> {
+    #[cfg(windows)]
+    let (cuda, vulkan) = {
+        let system = std::env::var_os("SystemRoot").map(|root| Path::new(&root).join("System32"));
+        let present = |name| system.as_ref().is_some_and(|p| p.join(name).is_file());
+        (present("nvcuda.dll"), present("vulkan-1.dll"))
+    };
+    #[cfg(not(windows))]
+    let (cuda, vulkan) = (false, false);
+    let available = profiles
+        .iter()
+        .filter(|e| e["blocked"] == "")
+        .filter_map(|e| e["id"].as_str());
+    pick_engine(hw, cuda, vulkan, available)
+}
+
+fn pick_engine<'a>(
+    hw: &Hardware,
+    cuda: bool,
+    vulkan: bool,
+    available: impl Iterator<Item = &'a str>,
+) -> Option<&'a str> {
+    let gpu = hw.gpu.to_ascii_uppercase();
+    let discrete = hw.vram >= 4 * 1024 * 1024 * 1024
+        && (gpu.contains("NVIDIA") || gpu.contains("RADEON RX") || gpu.contains("ARC"));
+    available.min_by_key(|id| match *id {
+        "llama-metal" => 0,
+        "llama-cuda" if discrete && cuda && gpu.contains("NVIDIA") => 1,
+        "llama-vulkan" | "sd-vulkan" if discrete && vulkan => 2,
+        "llama-cpu" | "sd-cpu" | "whisper" => 3,
+        _ => 4,
+    })
+}
+
+#[cfg(test)]
+mod auto_tests {
+    use super::*;
+    #[test]
+    fn recommendations_respect_drivers_memory_and_format() {
+        let mut hw = Hardware {
+            gpu: "NVIDIA RTX 3060".into(),
+            vram: 12 << 30,
+            ..Hardware::default()
+        };
+        let profiles = ["llama-cpu", "llama-vulkan", "llama-cuda"];
+        assert_eq!(
+            pick_engine(&hw, true, true, profiles.into_iter()),
+            Some("llama-cuda")
+        );
+        assert_eq!(
+            pick_engine(&hw, false, true, profiles.into_iter()),
+            Some("llama-vulkan")
+        );
+        assert_eq!(
+            pick_engine(&hw, false, false, profiles.into_iter()),
+            Some("llama-cpu")
+        );
+        hw.gpu = "AMD Radeon RX 6600".into();
+        assert_eq!(
+            pick_engine(&hw, true, true, profiles.into_iter()),
+            Some("llama-vulkan")
+        );
+        assert_eq!(
+            pick_engine(&hw, false, true, ["sd-cpu", "sd-vulkan"].into_iter()),
+            Some("sd-vulkan")
+        );
+        hw.gpu = "AMD Radeon Vega 11".into();
+        hw.vram = 2 << 30;
+        assert_eq!(
+            pick_engine(&hw, false, true, profiles.into_iter()),
+            Some("llama-cpu")
+        );
+        assert_eq!(
+            pick_engine(&hw, false, false, ["llama-cpu", "llama-metal"].into_iter()),
+            Some("llama-metal")
+        );
+        assert_eq!(
+            recommend(
+                &hw,
+                &[
+                    serde_json::json!({"id":"llama-cpu","blocked":"format"}),
+                    serde_json::json!({"id":"strata","blocked":""})
+                ]
+            ),
+            Some("strata")
+        );
+        assert_eq!(recommend(&hw, &[]), None);
+    }
+}
 #[cfg(windows)]
 fn gpu_restriction(id: &str, hw: &Hardware) -> String {
     let limit = expanded::hardware_limit(id, hw);

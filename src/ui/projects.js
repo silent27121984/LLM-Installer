@@ -67,7 +67,7 @@ function showComponents(){
   const tabs=[['all',tr('Все')],['auto',tr('С запуском'),list.length],['ready',tr('Подходят'),can.length],['manual',tr('Вручную'),manual.length]]
   $('componentFilters').innerHTML=tabs.map(([id,text,n])=>`<button data-do="componentFilter" data-id="${id}" class="${p.filter===id?'active':''}">${text}${n!=null?'<small>'+num(n)+'</small>':''}</button>`).join('')
   $('componentHelp').textContent=p.busy?tr('Поиск репозиториев на GitHub…'):p.page?tr('Результаты GitHub. Проверь назначение проекта и его требования перед установкой.'):
-    (p.filter==='manual'?tr('У этих проектов нет автоматической настройки. Открой релиз нужной платформы на GitHub.'):p.filter==='ready'?tr('Доступны для выбранной модели и этого компьютера.'):tr('Скачать пакет Windows x64 можно и для другого ПК. Ограничения относятся к запуску здесь.'))+
+    (p.filter==='manual'?tr('Подключение к модели настраивается вручную.'):p.filter==='ready'?tr('Доступны для выбранной модели и этого компьютера.'):tr('Скачать пакет Windows x64 можно и для другого ПК. Ограничения относятся к запуску здесь.'))+
     (p.sources&&p.updated<p.sources?' '+tr('Часть списка взята из кэша.'):'')
   $('clearComponent').hidden=!p.q&&!p.page
   const words=p.q.toLowerCase().trim().split(/\s+/).filter(Boolean)
@@ -96,13 +96,17 @@ function showComponents(){
   }
   if(repos.length){
     body+=`<div class="groupTitle">${p.page?tr('Поиск на GitHub'):tr('Другие проекты')} <small>${repos.length}</small></div>`
-    if(!p.page&&cards.length)body+='<div class="dim">'+tr('Для этих проектов доступна ручная установка со страницы разработчика.')+'</div>'
+    if(!p.page&&cards.length)body+='<div class="dim">'+tr('Подключение к модели настраивается вручную.')+'</div>'
     body+=repos.map(c=>{
       const link='https://github.com/'+c.repo
       const info=`<div class="componentMeta">${btn('link','github',c.repo,'smalllink','data-url="'+esc(link)+'"')}<span>${esc(c.origin)}${c.stars!=null?' · '+num(c.stars)+' ★':''}</span></div>`
       const existing=list.find(x=>x.repo?.toLowerCase()===c.repo.toLowerCase())
-      const right=existing?btn('showExisting','check',tr('В каталоге'),'outline','data-id="'+esc(existing.id)+'"'):btn('link','arrow-up-right',tr('Релизы'),'outline','data-url="'+esc(link)+'/releases"')
-      return item('github',c.name,(c.archived?tr('В архиве')+' · ':'')+(c.description||c.repo),right,info)
+      const releases=btn('link','arrow-up-right',tr('Релизы'),'smalllink','data-url="'+esc(link)+'/releases"')
+      const managed=!c.archived&&state.managed?.[c.repo.toLowerCase()]
+      const attrs='data-id="'+esc(c.repo)+'"'
+      const find=c.archived?'':btn('findSetup','download',tr('Найти установщик'),managed?'smalllink':'outline',attrs)
+      const right=existing?btn('showExisting','check',tr('В каталоге'),'outline','data-id="'+esc(existing.id)+'"'):managed?btn('manageSetup','download',tr('Установить')+' · '+packageManager(),'outline',attrs):find
+      return item('github',c.name,(c.archived?tr('В архиве')+' · ':'')+(c.description||c.repo),right,info+(existing?'':'<div class="componentMeta">'+(managed?find:'')+releases+'</div>'))
     }).join('')
     if(p.page&&repos.length%30===0)body+=btn('moreComponents','chevron-down',tr('Ещё на GitHub'))
   }
@@ -126,6 +130,55 @@ async function queryProjects(next=false){
     if(view===section&&!next)$('other').scrollTop=0
   }catch(e){warn(e)}
   finally{spin(-1);if(serial===p.serial){p.busy=false;if(view===section)showComponents()}}
+}
+const packageManager=()=>isMac?'Homebrew':'WinGet'
+async function managedSetup(repo,confirm){
+  if(busy)return toast(tr('Дождись завершения текущей операции'))
+  const id=state.managed?.[repo.toLowerCase()]
+  if(!id)return
+  const label=packageManager()+' · '+id
+  const help=tr('Подключение к модели настраивается вручную.')
+  if(!confirm)return modal(repo,`<div class="info">${esc(label)}</div><p>${tr('Менеджер пакетов установит приложение и его зависимости. Система может запросить подтверждение.')} ${help}</p>${btn('installManaged','download',tr('Установить'),'primary','data-id="'+esc(repo)+'"')}`)
+  $('dialog').close()
+  busy='managed';settings(true)
+  $('action').innerHTML=`<span class="trunc">${esc(label)}</span><progress></progress>`
+  const fallback=btn('findSetup','download',tr('Найти установщик'),'outline','data-id="'+esc(repo)+'"')
+  try{
+    const result=await call('installManaged',{repo})
+    if(result.ok)modal(tr('Установлен'),`<div class="info">${esc(label)}</div><p>${help}</p>`)
+    else modal(tr('Установка не удалась'),`<p>${esc(label)} · ${esc(result.code)}</p>${fallback}`)
+  }catch(e){modal(tr('Установка не удалась'),`<p>${esc(e.message)}</p>${fallback}`)}
+  finally{busy='';settings(true);actions()}
+}
+let setupTarget=null
+async function findSetup(repo){
+  if(busy)return toast(tr('Дождись завершения текущей операции'))
+  const link=btn('link','arrow-up-right',tr('Релизы'),'outline','data-url="https://github.com/'+esc(repo)+'/releases"')
+  const platform=isMac?'macOS · '+(appleSilicon?'Apple Silicon':'Intel'):'Windows x64'
+  setupTarget=null
+  modal(repo,`<p id="setupLoading">${platform} · ${tr('Проверяю параметры…')}</p>${link}`)
+  const marker=$('setupLoading')
+  try{
+    const {tag,files}=await call('releasePackages',{repo})
+    if(!$('dialog').open||!marker.isConnected)return
+    setupTarget={repo,tag,files}
+    const desc=files.length?tr('Проверь автора. Установщик сверит SHA-256 с GitHub и откроет папку. Запусти файл вручную.'):tr('В последнем релизе нет подходящего пакета с SHA-256. Проверь другие релизы.')
+    const items=files.map((f,i)=>`<div class="item"><div class="col"><b>${esc(f.name)}</b><span class="dim">${size(f.size)} · SHA-256</span><code>${esc(f.sha256)}</code></div>${btn('saveSetup','download',tr('Скачать'),'primary','data-id="'+i+'"')}</div>`).join('')
+    modal(repo,`<div class="info">${platform} · ${esc(tag)}</div><p>${desc}</p>${items}${link}`)
+  }catch(e){if($('dialog').open&&marker.isConnected)modal(repo,`<p>${esc(e.message)}</p>${link}`)}
+}
+async function saveSetup(index){
+  const f=setupTarget?.files[index]
+  if(!f||busy)return
+  const {tag,repo}=setupTarget
+  setupTarget=null
+  $('dialog').close()
+  busy='export';settings(true);showProgress({progress:tr('Подготовка…')})
+  try{
+    const saved=await call('saveRelease',{repo,tag,name:f.name,sha256:f.sha256})
+    if(saved)modal(tr('Файлы проверены'),`<p>${esc(repo)} · ${esc(tag)}</p><div class="info">${esc(saved.path)}</div>`)
+  }catch(e){warn(e)}
+  finally{busy='';settings(true);actions()}
 }
 async function packageDialog(id){
   const section=view,c=state[section].find(s=>s.id===id)

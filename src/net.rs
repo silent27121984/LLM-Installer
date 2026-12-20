@@ -241,6 +241,19 @@ fn signature(file: &Path, asset: &Asset) -> Result<String> {
     Ok(format!("{}:{}:{}", meta.len(), ticks, asset.sha256))
 }
 pub fn download(asset: &Asset, folder: &Path, progress: &Progress) -> Result<PathBuf> {
+    transfer(asset, folder, progress, true, true)
+}
+pub fn download_verified(asset: &Asset, folder: &Path, progress: &Progress) -> Result<PathBuf> {
+    ensure!(!asset.sha256.is_empty(), "Не удалось подтвердить источник");
+    transfer(asset, folder, progress, false, true)
+}
+fn transfer(
+    asset: &Asset,
+    folder: &Path,
+    progress: &Progress,
+    trust_receipt: bool,
+    retry_range: bool,
+) -> Result<PathBuf> {
     cancelled()?;
     safe_name(&asset.name)?;
     fs::create_dir_all(folder)?;
@@ -252,7 +265,8 @@ pub fn download(asset: &Asset, folder: &Path, progress: &Progress) -> Result<Pat
     }
     if file.exists() {
         let wanted = signature(&file, asset)?;
-        if (asset.size == 0 || file.metadata()?.len() == asset.size)
+        if trust_receipt
+            && (asset.size == 0 || file.metadata()?.len() == asset.size)
             && fs::read_to_string(&receipt).is_ok_and(|s| s == wanted)
         {
             return Ok(file);
@@ -261,9 +275,10 @@ pub fn download(asset: &Asset, folder: &Path, progress: &Progress) -> Result<Pat
         fs::write(receipt, wanted)?;
         return Ok(file);
     }
-    let before = part.metadata().map_or(0, |m| m.len());
+    let mut before = part.metadata().map_or(0, |m| m.len());
     if asset.size > 0 && before > asset.size {
         fs::remove_file(&part)?;
+        before = 0;
     }
     if asset.size == 0 || !part.exists() || before != asset.size {
         if asset.size > 0 {
@@ -317,8 +332,10 @@ pub fn download(asset: &Asset, folder: &Path, progress: &Progress) -> Result<Pat
         }
         let result = child.wait_with_output()?;
         if !result.status.success() {
-            if result.status.code() == Some(33) {
-                let _ = fs::remove_file(&part);
+            if result.status.code() == Some(33) && before > 0 && retry_range {
+                // This host refuses Range requests. Start over once, after a fresh disk check.
+                fs::remove_file(&part)?;
+                return transfer(asset, folder, progress, trust_receipt, false);
             }
             return Err(net_error(result.status.code(), &result.stderr));
         }

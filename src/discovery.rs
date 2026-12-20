@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use url::Url;
 
+pub mod managed;
+pub mod setup;
+
 type Index = BTreeMap<String, Value>;
 const EXTRA: &[(&str, &str, &str, &str)] = &[
     (
@@ -85,6 +88,12 @@ const EXTRA: &[(&str, &str, &str, &str)] = &[
         "LocalAI",
         "mudler/LocalAI",
         "Сервер для разных типов моделей.",
+    ),
+    (
+        "clients",
+        "GPT4All",
+        "nomic-ai/gpt4all",
+        "Настольный чат для локальных моделей и документов.",
     ),
     (
         "clients",
