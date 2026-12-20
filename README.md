@@ -2,6 +2,8 @@
 
 **Версия 0.5.0 · Windows x64 · macOS Apple Silicon и Intel · Rust**
 
+[Скачать LLM Installer](https://github.com/silent27121984/LLM-Installer/releases/latest) · [Все выпуски](https://github.com/silent27121984/LLM-Installer/releases)
+
 LLM Installer помогает подобрать модель для своего компьютера, скачать её и запустить во встроенном чате, в клиенте для работы с кодом или через локальный API. Программа оценивает расход памяти и позволяет сравнить скорость разных движков на одних и тех же весах. Для первого диалога на компьютере без дискретной видеокарты подойдёт небольшая текстовая модель на CPU.
 
 [Быстрый старт](#quick-start) · [Настройки](#settings) · [Каталог и память](#catalog) · [Движки](#engines) · [Клиенты](#clients) · [Скиллы](#skills)  
@@ -15,9 +17,9 @@ LLM Installer помогает подобрать модель для своег
 
 | Компьютер | Файл | Первый запуск |
 | --- | --- | --- |
-| Windows 10 или 11, x64 | `LLM-Installer-Setup-Windows-x64.exe` | Выбери папку и открой **LLM Installer** из меню «Пуск». |
-| Mac с чипом Apple M-серии, macOS 13.3 и новее | `LLM-Installer-macOS-Apple-Silicon.pkg` | Открой **Программы → LLM Installer**. По умолчанию выбран Metal. |
-| Mac с процессором Intel, macOS 13.3 и новее | `LLM-Installer-macOS-Intel.pkg` | Открой **Программы → LLM Installer**. Вычисления выполняются на CPU. |
+| Windows 10 или 11, x64 | [Установщик EXE](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.0/LLM-Installer-Setup-Windows-x64.exe) | Выбери папку и открой **LLM Installer** из меню «Пуск». |
+| Mac с чипом Apple M-серии, macOS 13.3 и новее | [Пакет Apple Silicon](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.0/LLM-Installer-macOS-Apple-Silicon.pkg) | Открой **Программы → LLM Installer**. По умолчанию выбран Metal. |
+| Mac с процессором Intel, macOS 13.3 и новее | [Пакет Intel](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.0/LLM-Installer-macOS-Intel.pkg) | Открой **Программы → LLM Installer**. Вычисления выполняются на CPU. |
 
 На Mac открой ** → Об этом Mac**. Если в строке «Чип» указано Apple M1, M2 или более новое поколение M, выбери Apple Silicon. Для процессора Intel нужен пакет Intel. Оба пакета устанавливают приложение в `/Applications`. Устанавливать оба на одном компьютере не нужно.
 
