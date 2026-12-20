@@ -1,0 +1,15 @@
+/target/
+/dist/
+/LLM-Installer-Setup-*.exe
+*.pkg
+.DS_Store
+__pycache__/
+/LLM Installer.exe
+/*.png
+/*.zip
+/setup-state/
+/models/
+/.env
+*.tmp
+Thumbs.db
+Desktop.ini

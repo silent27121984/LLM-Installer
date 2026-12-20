@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru" data-theme="INIT_THEME"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Installer</title><style>/*FONT*//*CSS*/</style></head>
+<body>
+<!--ICONS-->
+<aside>
+  <div class="brand"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="white"/><path d="M12 19L32 10L52 19V27L32 18L12 27ZM12 32L32 23L52 32V40L32 31L12 40ZM12 45L32 36L52 45V53L32 44L12 53Z" fill="#141414"/></svg>LLM Installer</div>
+  <nav>
+    <div id="nav"></div>
+    <button id="preferencesBtn" data-do="preferences" aria-keyshortcuts="Control+," aria-expanded="false" aria-controls="preferences" disabled></button>
+  </nav>
+  <div class="sidehead">Категории</div>
+  <div id="cats"></div>
+  <button id="hardware" data-do="hardware"></button>
+</aside>
+<main>
+<header>
+  <h1 id="pageTitle">Каталог моделей</h1><span id="count"></span>
+  <div class="grow"></div>
+  <button id="server" data-do="status"></button>
+  <button class="icon" data-do="refresh" title="Обновить каталог и данные компьютера" id="refresh"></button>
+</header>
+<section id="catalog">
+  <div class="toolbar">
+    <div class="search"><span id="lens"></span><input id="query" spellcheck="false" placeholder="Название модели или ссылка на репозиторий" autocomplete="off"><button data-do="reset" id="reset" title="Сбросить поиск" hidden></button><button id="find" data-do="find" title="Поиск в интернете по Enter">Поиск</button></div>
+    <div class="filters">
+      <select id="source" aria-label="Источник"><option value="">Все источники</option><option value="github">GitHub</option><option value="huggingface">Hugging Face</option><option value="local">С диска</option></select>
+      <select id="quant" aria-label="Квантование"><option value="">Все кванты</option></select>
+      <button id="fit" data-do="fit"></button>
+      <div class="grow"></div>
+      <button id="repos" data-do="repos">Репозитории</button>
+      <button id="import" class="icon" data-do="import" title="Добавить файл с компьютера"></button>
+    </div>
+    <div id="note" hidden></div>
+  </div>
+  <div class="tablehead grid"><span class="head-model"><span>Модель</span><button data-do="dateSort" id="dateSort" title="Сначала новые по известной дате файлов или репозитория">По дате ↓</button></span><span>Квантование</span><span>Размер</span><span>Память</span></div>
+  <div id="scroll"><div id="rows"></div><div id="more"></div></div>
+</section>
+<section id="other" hidden></section>
+</main>
+<section id="skillPanel" hidden></section>
+<section id="panel">
+  <div class="panel-top"><span>Настройка запуска</span><button class="icon" data-do="detail" id="detailBtn" title="Подробности и файлы"></button></div>
+  <div id="settings"></div>
+  <div id="action"></div>
+</section>
+<section id="preferences" hidden aria-labelledby="prefsTitle"></section>
+<div id="toast" hidden role="status"></div>
+<dialog id="dialog"><div id="modal"></div><button class="icon close" data-do="close" title="Закрыть"></button></dialog>
+<script>'use strict'
+const uiPrefs=INIT_PREFS,appVersion='APP_VERSION',isMac='INIT_PLATFORM'==='macos',appleSilicon=isMac&&'INIT_ARCH'==='aarch64'
+/*JS*/</script></body></html>

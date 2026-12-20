@@ -1,0 +1,100 @@
+{
+  "llama": {
+    "name": "llama-b13098-bin-win-cpu-x64.zip",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13098/llama-b13098-bin-win-cpu-x64.zip",
+    "size": 25644888,
+    "sha": "edb9bea2c1365f09508dbe6e1090e31c20ba4c3af64540494da4bef56b120283"
+  },
+  "desktop": {
+    "name": "opencode-desktop-win-x64.exe",
+    "url": "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-desktop-win-x64.exe",
+    "size": 277473584,
+    "sha": "20f979e4451d8cf7077875a6dcb88c0b73b3083636ff5ef9d3902ed97abde75d"
+  },
+  "models": [
+    {
+      "id": "atomic",
+      "label": "AtomicChat Uncensored AD-IQ3_S",
+      "mtp": true,
+      "folder": "AtomicChat-AD-IQ3_S",
+      "repo": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+      "revision": "95e7771c7eddf10c46201b6f425bf03d353b175c",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
+          "remote": "recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
+          "size": 19568091840,
+          "sha": "51fd48a15e83f4632276df300c49aed695162d943f928a6b3858f5fb817fcc97",
+          "date": "2026-12-08T16:41:20.000Z"
+        },
+        {
+          "name": "Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00002-of-00002.gguf",
+          "remote": "recompute-20261205/gguf/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00002-of-00002.gguf",
+          "size": 11520258240,
+          "sha": "49b857ad091ade192fedea77effbb613853803ec78cfef2a021d0502106ad089",
+          "date": "2026-12-08T16:41:20.000Z"
+        }
+      ],
+      "createdAt": "2026-12-04T06:23:33.000Z",
+      "lastModified": "2026-12-08T16:41:20.000Z"
+    },
+    {
+      "id": "huawei",
+      "label": "Huawei MACaQ-R 3-bit / Base",
+      "folder": "Huawei-MACaQ-R-3bit",
+      "repo": "huawei-csl/Qwen4-35B-A3B-MACaQ-R-3bit-GGUF",
+      "revision": "3c69af231d5aa1ebdecc8f36fb229bcf856c13f2",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-MACaQ-R-3bit.gguf",
+          "size": 24977680960,
+          "sha": "1fac5e114a6bac3bf9d6a68c3d0df184d03b85034f7585a8845af35bd62f9585",
+          "date": "2026-12-04T11:50:09.000Z"
+        }
+      ],
+      "createdAt": "2026-12-04T11:38:41.000Z",
+      "lastModified": "2026-12-04T18:23:36.000Z"
+    },
+    {
+      "id": "gsq",
+      "label": "GSQ-RCO IQ3_XXS / Heretic v2 Uncensored",
+      "folder": "Heretic-v2-GSQ-RCO-IQ3_XXS",
+      "repo": "OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF",
+      "revision": "9453bed061d2ff6e46a0546c129c7469c18dee45",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Uncensored-Heretic-v2-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+          "size": 15537914144,
+          "sha": "8ba2960cfbbfc52f806a43d980c76d02d70347b51e72ce7c5556bb0ca091aa7d",
+          "date": "2026-12-06T20:16:15.000Z"
+        },
+        {
+          "name": "Qwen4-35B-A3B-Uncensored-Heretic-v2-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf",
+          "size": 21760487616,
+          "sha": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+          "date": "2026-12-06T20:16:15.000Z"
+        }
+      ],
+      "createdAt": "2026-12-04T08:28:16.000Z",
+      "lastModified": "2026-12-06T20:16:26.000Z"
+    },
+    {
+      "id": "heabsy",
+      "label": "Heabsy Uncensored HC-Q3_K_M",
+      "gated": true,
+      "folder": "Heabsy-HC-Q3_K_M",
+      "repo": "heabsy/Qwen4-35B-A3B-Uncensored-GGUF",
+      "revision": "9f1a9c2c7e21f420ce7f265abba2c6f56e782f15",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Uncensored-HC-Q3_K_M.gguf",
+          "size": 24787942304,
+          "sha": "c4617b8944b9c8c0d862f97907fa305755bc58a39fa517b32e80af04b6972849",
+          "date": "2026-12-05T16:45:55.000Z"
+        }
+      ],
+      "createdAt": "2026-12-05T10:31:57.000Z",
+      "lastModified": "2026-12-05T17:27:23.000Z"
+    }
+  ]
+}

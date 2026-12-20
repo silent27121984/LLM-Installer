@@ -1,0 +1,98 @@
+[
+  {
+    "name": "OpenCode CLI",
+    "id": "opencode",
+    "repo": "anomalyco/opencode",
+    "description": "Windows · чат и работа с кодом",
+    "asset": {
+      "name": "opencode-darwin-arm64.zip",
+      "url": "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-darwin-arm64.zip",
+      "sha256": "95a6c89aa5e6a73ba96ce74ac991c2a9069e15dee55b06abc3ef0b8c8bcc952e",
+      "size": 117772299
+    }
+  },
+  {
+    "name": "Pi",
+    "id": "pi",
+    "repo": "earendil-works/pi",
+    "description": "Терминал Windows · агент для кода, выбор модели через /model",
+    "asset": {
+      "name": "pi-darwin-arm64.tar.gz",
+      "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-darwin-arm64.tar.gz",
+      "sha256": "f62b267c3f5a47b5cf2c560f883b599f530be1729e5a33b4df4769e9b32b1f8f",
+      "size": 48220918
+    }
+  },
+  {
+    "name": "AIChat",
+    "id": "aichat",
+    "repo": "sigoden/aichat",
+    "description": "Терминал Windows · чат, роли и история сообщений",
+    "asset": {
+      "name": "aichat-v0.30.0-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/sigoden/aichat/releases/download/v0.30.0/aichat-v0.30.0-aarch64-apple-darwin.tar.gz",
+      "sha256": "680d36ed7f7ba8a2c2490a099df26c9da54495903c27956109a89c87eeb9edb3",
+      "size": 5044993
+    }
+  },
+  {
+    "name": "Goose",
+    "id": "goose",
+    "repo": "aaif-goose/goose",
+    "description": "Терминал Windows · агент с подтверждением действий",
+    "asset": {
+      "name": "goose-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose-aarch64-apple-darwin.tar.gz",
+      "sha256": "ac65eeffd92a30e0efe35bcf49455ca62335d3e3b4c0e599ed985c4ee1889568",
+      "size": 57879310
+    }
+  },
+  {
+    "name": "Crush",
+    "id": "crush",
+    "repo": "charmbracelet/crush",
+    "description": "Терминал Windows · диалог, работа с файлами и кодом",
+    "asset": {
+      "name": "crush_1.1.0_Darwin_arm64.tar.gz",
+      "url": "https://github.com/charmbracelet/crush/releases/download/v1.1.0/crush_1.1.0_Darwin_arm64.tar.gz",
+      "sha256": "c6947caee78c21f19a0d2ab650544a8cdc4423363c5c1b32404af8fd260ef485",
+      "size": 31285941
+    }
+  },
+  {
+    "name": "Qwen Code",
+    "id": "qwencode",
+    "repo": "QwenLM/qwen-code",
+    "description": "Терминал Windows · агент Qwen для работы с кодом",
+    "asset": {
+      "name": "qwen-code-darwin-arm64.tar.gz",
+      "url": "https://github.com/QwenLM/qwen-code/releases/download/v0.30.8/qwen-code-darwin-arm64.tar.gz",
+      "sha256": "38ced0dc65763ef9b7ec1ef4948d6054d721b7250704d3324d80b501a4b8b4b3",
+      "size": 82837608
+    }
+  },
+  {
+    "name": "Codex CLI",
+    "id": "codex",
+    "repo": "openai/codex",
+    "description": "Терминал Windows · отдельный локальный профиль через Responses API llama.cpp",
+    "asset": {
+      "name": "codex-aarch64-apple-darwin.tar.gz",
+      "url": "https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-aarch64-apple-darwin.tar.gz",
+      "sha256": "284f2bc9c57035c21502ccbec64ffee0f3b10f869f84c639b2cfaf636c9bfb60",
+      "size": 119935290
+    }
+  },
+  {
+    "name": "Kilo CLI",
+    "id": "kilo",
+    "repo": "Kilo-Org/kilocode",
+    "description": "Терминал Windows · агент Kilo с локальным провайдером",
+    "asset": {
+      "name": "kilo-darwin-arm64.zip",
+      "url": "https://github.com/Kilo-Org/kilocode/releases/download/v7.10.0/kilo-darwin-arm64.zip",
+      "sha256": "05700860763bcea87354fb2cf37360bc02860d2d5a6cd31f27a20b45f380b8cb",
+      "size": 75945260
+    }
+  }
+]

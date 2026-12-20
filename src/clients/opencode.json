@@ -1,0 +1,65 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "qwen-local/qwen4-fast",
+  "default_agent": "qwen",
+  "update": "disable",
+  "small_model": "qwen-local/qwen4-fast",
+  "plugins": ["-opencode.browser"],
+  "permissions": [
+    { "action": "browser", "resource": "*", "effect": "deny" },
+    { "action": "skill", "resource": "*", "effect": "deny" }
+  ],
+  "providers": {
+    "qwen-local": {
+      "name": "Qwen4 Local",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:18084/v1",
+        "apiKey": "local-only",
+        "headerTimeout": 900000
+      },
+      "models": {
+        "qwen4-fast": {
+          "modelID": "qwen4-local",
+          "name": "Qwen4 Local · Chat",
+          "capabilities": { "tools": false, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 16384, "output": 1024 }
+        },
+        "qwen4-code": {
+          "modelID": "qwen4-local",
+          "name": "Qwen4 Local · Code",
+          "capabilities": { "tools": true, "input": ["text"], "output": ["text"] },
+          "limit": { "context": 16384, "output": 2048 }
+        }
+      }
+    }
+  },
+  "agents": {
+    "title": { "disabled": true },
+    "qwen": {
+      "mode": "primary",
+      "description": "Short answers with local Qwen4",
+      "system": "Answer in the user's language. Be direct and concise.",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "browser", "resource": "*", "effect": "deny" },
+        { "action": "skill", "resource": "*", "effect": "deny" }
+      ]
+    },
+    "qwen-code": {
+      "mode": "primary",
+      "description": "Local Qwen4 for reading and editing code",
+      "system": "Answer in the user's language. Inspect the relevant files and make focused edits.",
+      "permissions": [
+        { "action": "*", "resource": "*", "effect": "deny" },
+        { "action": "browser", "resource": "*", "effect": "deny" },
+        { "action": "skill", "resource": "*", "effect": "deny" },
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": "*", "effect": "ask" },
+        { "action": "shell", "resource": "*", "effect": "ask" }
+      ]
+    }
+  }
+}

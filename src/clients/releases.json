@@ -1,0 +1,118 @@
+[
+  {
+    "id": "opencode",
+    "name": "OpenCode Desktop",
+    "repo": "anomalyco/opencode",
+    "description": "Windows · чат и работа с кодом",
+    "desktop_exe": "Programs/ai.opencode.desktop/OpenCode.exe",
+    "asset": {
+      "name": "opencode-desktop-win-x64.exe",
+      "url": "https://github.com/anomalyco/opencode/releases/download/v2.4.6/opencode-desktop-win-x64.exe",
+      "size": 277473584,
+      "sha256": "20f979e4451d8cf7077875a6dcb88c0b73b3083636ff5ef9d3902ed97abde75d"
+    }
+  },
+  {
+    "id": "deepseek",
+    "name": "DeepSeek Harness",
+    "repo": "deepseek-ai/deepseek-harness",
+    "description": "Windows · локальные модели и проекты",
+    "desktop_exe": "Programs/DeepSeek Harness/DeepSeek Harness.exe",
+    "asset": {
+      "name": "deepseek-harness-0.2.2-rc.5-win-x64.exe",
+      "url": "https://download.deepseek.com/dsh-desk/bin/win-x64/deepseek-harness-0.2.2-rc.5-win-x64.exe",
+      "size": 299593552,
+      "sha256": "013e28bc8c714749331308386d814108336851914d243aa6bcfd14de1ab30923"
+    }
+  },
+  {
+    "id": "pi",
+    "name": "Pi",
+    "repo": "earendil-works/pi",
+    "description": "Терминал Windows · агент для кода, выбор модели через /model",
+    "asset": {
+      "name": "pi-windows-x64.zip",
+      "url": "https://github.com/earendil-works/pi/releases/download/v1.10.0/pi-windows-x64.zip",
+      "size": 62081072,
+      "sha256": "ebfb395df6253aebf410f1efb27c8bc763d126b525f6a6b0adef6b952e5761cb"
+    }
+  },
+  {
+    "id": "freehand",
+    "name": "Microsoft FreeHand",
+    "repo": "microsoft/FreeHand",
+    "description": "Ubuntu в WSL · агент запускает команды без подтверждения"
+  },
+  {
+    "id": "aichat",
+    "name": "AIChat",
+    "repo": "sigoden/aichat",
+    "description": "Терминал Windows · чат, роли и история сообщений",
+    "asset": {
+      "name": "aichat-v0.30.0-x86_64-pc-windows-msvc.zip",
+      "url": "https://github.com/sigoden/aichat/releases/download/v0.30.0/aichat-v0.30.0-x86_64-pc-windows-msvc.zip",
+      "size": 5252563,
+      "sha256": "89df8c4ccd6dad310ac713eb5d550494ae7fa14722cde346588fab38ff4afd8f"
+    }
+  },
+  {
+    "id": "goose",
+    "name": "Goose",
+    "repo": "aaif-goose/goose",
+    "description": "Терминал Windows · агент с подтверждением действий",
+    "asset": {
+      "name": "goose-x86_64-pc-windows-msvc.zip",
+      "url": "https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose-x86_64-pc-windows-msvc.zip",
+      "size": 54034204,
+      "sha256": "a02da1200886369806c601bc0772acfdd8da6814d20b936a6ff3928b6537ba60"
+    }
+  },
+  {
+    "id": "crush",
+    "name": "Crush",
+    "repo": "charmbracelet/crush",
+    "description": "Терминал Windows · диалог, работа с файлами и кодом",
+    "asset": {
+      "name": "crush_1.1.0_Windows_x86_64.zip",
+      "url": "https://github.com/charmbracelet/crush/releases/download/v1.1.0/crush_1.1.0_Windows_x86_64.zip",
+      "size": 32860121,
+      "sha256": "b8375c4bd3ef83fb637b255c5ca745b1a1cc6f90c58939cba140360230f78780"
+    }
+  },
+  {
+    "id": "qwencode",
+    "name": "Qwen Code",
+    "repo": "QwenLM/qwen-code",
+    "description": "Терминал Windows · агент Qwen для работы с кодом",
+    "asset": {
+      "name": "qwen-code-win-x64.zip",
+      "size": 71038516,
+      "url": "https://github.com/QwenLM/qwen-code/releases/download/v0.30.8/qwen-code-win-x64.zip",
+      "sha256": "258e277a7d70a1c490b9b09df6f57d3f88c41d5c1d6377391dc76699471964a7"
+    }
+  },
+  {
+    "id": "codex",
+    "name": "Codex CLI",
+    "repo": "openai/codex",
+    "description": "Терминал Windows · отдельный локальный профиль через Responses API llama.cpp",
+    "asset": {
+      "name": "codex-x86_64-pc-windows-msvc.exe.zip",
+      "size": 205904572,
+      "url": "https://github.com/openai/codex/releases/download/rust-v0.179.0/codex-x86_64-pc-windows-msvc.exe.zip",
+      "sha256": "d82d17aad11c86801df9d00182335bd20e95e6dd412abeef5fde441387e2873d"
+    }
+  },
+  {
+    "id": "kilo",
+    "name": "Kilo CLI",
+    "repo": "Kilo-Org/kilocode",
+    "description": "Терминал Windows · агент Kilo с локальным провайдером",
+    "asset": {
+      "name": "kilo-windows-x64-baseline.zip",
+      "size": 90773211,
+      "url": "https://github.com/Kilo-Org/kilocode/releases/download/v7.10.0/kilo-windows-x64-baseline.zip",
+      "sha256": "bfd7cd3ad3750ab21a418804ed8fcd13de7a87742f3168e6d31daf35acae3a46"
+    }
+  }
+]
