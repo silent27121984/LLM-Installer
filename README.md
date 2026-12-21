@@ -33,14 +33,20 @@ LLM Installer помогает подобрать модель для своег
 | Компьютер | Файл | Первый запуск |
 | --- | --- | --- |
 | Windows 10 или 11, x64 | [Установщик EXE](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/LLM-Installer-Setup-Windows-x64.exe) | Выбери папку и открой **LLM Installer** из меню «Пуск». |
-| Mac с чипом Apple M-серии, macOS 13.3 и новее | [Пакет Apple Silicon](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/LLM-Installer-macOS-Apple-Silicon.pkg) | Открой **Программы → LLM Installer**. По умолчанию выбран Metal. |
-| Mac с процессором Intel, macOS 13.3 и новее | [Пакет Intel](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/LLM-Installer-macOS-Intel.pkg) | Открой **Программы → LLM Installer**. Вычисления выполняются на CPU. |
+| Mac с чипом Apple M-серии, macOS 13.3 и новее | [DMG для Apple Silicon](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/LLM-Installer-macOS-Apple-Silicon.dmg) | По умолчанию выбран Metal. |
+| Mac с процессором Intel, macOS 13.3 и новее | [DMG для Intel](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/LLM-Installer-macOS-Intel.dmg) | Вычисления выполняются на CPU. |
 
-На Mac открой ** → Об этом Mac**. Если в строке «Чип» указано Apple M1, M2 или более новое поколение M, выбери Apple Silicon. Для процессора Intel нужен пакет Intel. Оба пакета устанавливают приложение в `/Applications`. Устанавливать оба на одном компьютере не нужно.
+**Установка на Mac**
+
+1. Открой ** → Об этом Mac**. Для чипов Apple M-серии выбери **Apple Silicon**, для процессора Intel — **Intel**.
+2. Открой скачанный файл `.dmg`. Перетащи значок **LLM Installer** на папку **Applications** в том же окне. При обновлении сначала закрой приложение.
+3. Извлеки образ в боковом меню Finder. Открой **Программы → LLM Installer**.
 
 В Windows мастер устанавливает программу для текущего пользователя в `%LOCALAPPDATA%\Programs\LLM Installer` или выбранную папку. Ярлык на рабочем столе можно включить на последнем шаге. Если WebView2 отсутствует, загрузчик Microsoft запросит его из сети. Для переносной версии распакуй [LLM-Installer-Windows-x64.zip](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/LLM-Installer-Windows-x64.zip) и открой **LLM Installer.exe**. Ей нужны установленный WebView2 и системный `curl.exe`.
 
-**О проверке сборок 0.5.4.** Установщики не подписаны сертификатом издателя. Приложения macOS имеют локальную подпись ad hoc, без Developer ID и нотариализации Apple. Система может предупредить о неизвестном разработчике или заблокировать открытие. Сверь SHA-256 дистрибутива с `SHA256SUMS.txt` из доверенного источника. Проверены архитектуры и распаковка обоих пакетов Mac. Установка и запуск на реальном Mac ещё не проверены. См. [пояснения Apple](https://support.apple.com/en-us/102445) и [сборку из исходников](#build).
+**Проверка сборок 0.5.4.** Сверь SHA-256 дистрибутива с [контрольными суммами релиза](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.4/SHA256SUMS.txt). В GitHub Actions на macOS проверены целостность и монтирование обоих DMG, архитектура исполняемых файлов, подписи приложений и ссылка на папку Applications. Ручная установка и запуск на физическом Mac не проверялись.
+
+Windows-установщик без сертификата издателя. Приложения macOS имеют локальную подпись ad hoc, без Developer ID и нотариализации Apple. macOS может предупредить о неизвестном разработчике или заблокировать запуск. См. [пояснения Apple](https://support.apple.com/ru-ru/102445) и [сборку из исходников](#build).
 
 ### Первый диалог
 
@@ -419,13 +425,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Cargo build failed' }
 
 ### macOS Intel и Apple Silicon
 
-На Mac нужны Xcode Command Line Tools, Python 3 и Rust 1.90 или новее с rustup. Из корня проекта запусти [скрипт сборки](packaging/macos/build.sh).
+**Через GitHub Actions.** Запустить сборку можно с любого компьютера, в том числе с Windows. В своём репозитории выбери **Actions → [Build macOS DMG](https://github.com/silent27121984/LLM-Installer/actions/workflows/macos-dmg.yml) → Run workflow**. После завершения скачай архивы из раздела **Artifacts** и распакуй их. Каждая задача собирает и проверяет один DMG. Публикация в Releases выполняется отдельно.
+
+**Локально на Mac.** Нужны Xcode Command Line Tools, Python 3.11 или новее и Rust 1.90 или новее с rustup. Из корня проекта запусти [скрипт сборки](packaging/macos/build.sh).
 
 ~~~bash
 bash packaging/macos/build.sh
 ~~~
 
-Скрипт собирает обе архитектуры, проверяет тип Mach-O, создаёт пакеты приложений, запускает `codesign` с локальной подписью и формирует два установщика в `dist` через `pkgbuild` и `productbuild`. Для распространения с проверкой издателя потребуются сертификаты Developer ID и нотариализация.
+В папке `dist` появятся `LLM-Installer-macOS-Apple-Silicon.dmg` и `LLM-Installer-macOS-Intel.dmg`. Для одной архитектуры укажи её вторым аргументом, например `bash packaging/macos/build.sh dist arm64` или `bash packaging/macos/build.sh dist x86_64`. Скрипт создаёт временную среду Python, проверяет хеши зависимостей, подписывает приложение локально и монтирует готовый образ только для чтения. Для подтверждения издателя требуются сертификат Developer ID и нотариализация.
 
 ### Тесты Windows
 
