@@ -1,6 +1,6 @@
 # LLM Installer
 
-**Версия 0.5.1 · Windows x64 · macOS Apple Silicon и Intel · Rust**
+**Версия 0.5.2 · Windows x64 · macOS Apple Silicon и Intel · Rust**
 
 [Скачать LLM Installer](https://github.com/silent27121984/LLM-Installer/releases/latest) · [Все выпуски](https://github.com/silent27121984/LLM-Installer/releases)
 
@@ -32,15 +32,15 @@ LLM Installer помогает подобрать модель для своег
 
 | Компьютер | Файл | Первый запуск |
 | --- | --- | --- |
-| Windows 10 или 11, x64 | [Установщик EXE](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.1/LLM-Installer-Setup-Windows-x64.exe) | Выбери папку и открой **LLM Installer** из меню «Пуск». |
-| Mac с чипом Apple M-серии, macOS 13.3 и новее | [Пакет Apple Silicon](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.1/LLM-Installer-macOS-Apple-Silicon.pkg) | Открой **Программы → LLM Installer**. По умолчанию выбран Metal. |
-| Mac с процессором Intel, macOS 13.3 и новее | [Пакет Intel](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.1/LLM-Installer-macOS-Intel.pkg) | Открой **Программы → LLM Installer**. Вычисления выполняются на CPU. |
+| Windows 10 или 11, x64 | [Установщик EXE](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.2/LLM-Installer-Setup-Windows-x64.exe) | Выбери папку и открой **LLM Installer** из меню «Пуск». |
+| Mac с чипом Apple M-серии, macOS 13.3 и новее | [Пакет Apple Silicon](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.2/LLM-Installer-macOS-Apple-Silicon.pkg) | Открой **Программы → LLM Installer**. По умолчанию выбран Metal. |
+| Mac с процессором Intel, macOS 13.3 и новее | [Пакет Intel](https://github.com/silent27121984/LLM-Installer/releases/download/v0.5.2/LLM-Installer-macOS-Intel.pkg) | Открой **Программы → LLM Installer**. Вычисления выполняются на CPU. |
 
 На Mac открой ** → Об этом Mac**. Если в строке «Чип» указано Apple M1, M2 или более новое поколение M, выбери Apple Silicon. Для процессора Intel нужен пакет Intel. Оба пакета устанавливают приложение в `/Applications`. Устанавливать оба на одном компьютере не нужно.
 
 В Windows мастер устанавливает программу для текущего пользователя в `%LOCALAPPDATA%\Programs\LLM Installer` или выбранную папку. Ярлык на рабочем столе можно включить на последнем шаге. Если WebView2 отсутствует, загрузчик Microsoft запросит его из сети. Для переносной версии распакуй `LLM-Installer-Windows-x64.zip` и открой **LLM Installer.exe**. Ей нужны установленный WebView2 и системный `curl.exe`.
 
-**О проверке сборок 0.5.1.** Установщики не подписаны сертификатом издателя. Приложения macOS имеют локальную подпись ad hoc, без Developer ID и нотариализации Apple. Система может предупредить о неизвестном разработчике или заблокировать открытие. Сверь SHA-256 дистрибутива с `SHA256SUMS.txt` из доверенного источника. Проверены архитектуры и распаковка обоих пакетов Mac. Установка и запуск на реальном Mac ещё не проверены. См. [пояснения Apple](https://support.apple.com/en-us/102445) и [сборку из исходников](#build).
+**О проверке сборок 0.5.2.** Установщики не подписаны сертификатом издателя. Приложения macOS имеют локальную подпись ad hoc, без Developer ID и нотариализации Apple. Система может предупредить о неизвестном разработчике или заблокировать открытие. Сверь SHA-256 дистрибутива с `SHA256SUMS.txt` из доверенного источника. Проверены архитектуры и распаковка обоих пакетов Mac. Установка и запуск на реальном Mac ещё не проверены. См. [пояснения Apple](https://support.apple.com/en-us/102445) и [сборку из исходников](#build).
 
 ### Первый диалог
 
@@ -128,8 +128,17 @@ LLM Installer помогает подобрать модель для своег
 | [Strata](https://github.com/Niko1221/Strata) | Поддерживаемые GGUF и `.strata`, включая часть сборок Qwen4, Inkling 2 Mini и NemoChonk. |
 | [PolyStrata](https://github.com/simplexai-labs/PolyStrata) | GGUF с проверкой заголовков при запуске. Среди кандидатов Gemma 4 26B, GLM 5.3 Flash, DeepSeek V4 Flash и Qwen. |
 | [Basalt 0.10.0](https://github.com/jesdga95/basalt/releases/tag/v0.10.0) | Веса `.basalt`. Для этого пакета нужны NVIDIA Blackwell `sm_120`, драйвер R580+, CUDA 13 и cuBLAS. При первом запуске `uv` получает зависимости через интернет. |
-| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | CPU, Vulkan. Генерация изображений из полного совместимого чекпойнта с энкодером и декодером. |
+| [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | CPU, Vulkan. Полный совместимый чекпойнт с энкодером и декодером или комплект Z-Image-Turbo из трёх файлов. |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) | CPU. Распознавание речи с весами Whisper в формате GGML `.bin`. |
+
+<a name="z-image"></a>
+
+### Z-Image-Turbo в Windows
+
+1. Открой **Установленные → Z-Image-Turbo**. Для первой загрузки в категории **Генерация изображений** выбери [комплект из трёх файлов](https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/z_image.md). Для запуска нужны генератор, текстовый энкодер Qwen3 4B и декодер VAE.
+2. Выбери **Авто** или **stable-diffusion.cpp · CPU** и нажми **Старт**. Если модель уже работает, нажми **Изображения**.
+3. Опиши изображение и нажми **Создать**. Для первого теста на CPU попробуй 256 × 256 и 4 шага. Генерация может занять несколько минут.
+4. Готовый PNG появится в окне. **Папка изображений** откроет каталог `images` внутри папки установки. Остановка генерации также выключит сервер изображений.
 
 **Как работает «Авто».** При первой установке программа выбирает из профилей, совместимых с форматом модели. В Windows для текстового GGUF приоритет получает llama.cpp. Для NVIDIA с 4 ГиБ выделенной видеопамяти или больше программа ищет библиотеку драйвера CUDA. Для NVIDIA, Radeon RX и Intel Arc с таким же объёмом памяти возможен Vulkan, если в системе есть его загрузчик. В остальных случаях предпочтение получает CPU. На Mac с Apple Silicon приоритет у Metal, на Intel используется CPU. Для изображений в Windows программа выбирает между Vulkan и CPU у stable-diffusion.cpp.
 

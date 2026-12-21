@@ -112,6 +112,78 @@ fn quant(name: &str) -> String {
         .unwrap_or_default()
 }
 
+// Gallery bundles can list the text encoder first. Preserve the order and local
+// filenames since both are part of the installed version's signature.
+pub struct ZImageParts<'a> {
+    pub diffusion: &'a Asset,
+    pub llm: &'a Asset,
+    pub vae: &'a Asset,
+}
+
+pub fn z_image_parts(m: &Model) -> Option<ZImageParts<'_>> {
+    if m.kind != "image" || m.files.len() != 3 {
+        return None;
+    }
+    let (mut diffusion, mut llm, mut vae) = (None, None, None);
+    for f in &m.files {
+        net::safe_name(&f.name).ok()?;
+        let name = f.name.to_ascii_lowercase().replace('_', "-");
+        if name.starts_with("z-image-turbo")
+            && (name.ends_with(".gguf") || name.ends_with(".safetensors"))
+            && !name.contains("lora")
+            && !name.contains("control")
+            && !SHARD.is_match(&name)
+        {
+            diffusion = Some(f);
+        } else if name.starts_with("qwen3-4b")
+            && (name.ends_with(".gguf") || name.ends_with(".safetensors"))
+            && !SHARD.is_match(&name)
+        {
+            llm = Some(f);
+        } else if matches!(name.as_str(), "ae.safetensors" | "flux-ae.safetensors") {
+            vae = Some(f);
+        }
+    }
+    Some(ZImageParts {
+        diffusion: diffusion?,
+        llm: llm?,
+        vae: vae?,
+    })
+}
+
+pub fn primary_index(m: &Model) -> usize {
+    z_image_parts(m)
+        .and_then(|parts| {
+            m.files
+                .iter()
+                .position(|f| std::ptr::eq(f, parts.diffusion))
+        })
+        .unwrap_or(0)
+}
+
+pub fn fix_image_metadata(m: &mut Model) {
+    let Some(parts) = z_image_parts(m) else {
+        return;
+    };
+    let Some((repo, rev, path)) = source_path(&parts.diffusion.url, "huggingface") else {
+        return;
+    };
+    // The LocalAI recipe saves the upstream Q4_K file under a Q4_0 alias.
+    let q = quant(path.rsplit('/').next().unwrap_or(""));
+    if !q.is_empty() {
+        m.quant = q;
+    }
+    m.params_b = 6.0;
+    if m.repo != repo {
+        m.url = format!("{HUB}/{repo}");
+        m.repo = repo;
+        m.revision = rev;
+        m.published.clear();
+        m.modified.clear();
+        m.file_date.clear();
+    }
+}
+
 fn categorise(title: &str, tags: &[&str], asset: &str) -> (String, Vec<String>) {
     let text = format!("{} {} {}", title, tags.join(" "), asset).to_lowercase();
     let has = |hints: &[&str]| hints.iter().any(|s| text.contains(s));
@@ -750,6 +822,7 @@ fn gallery_model(row: &Value) -> Option<Model> {
         ..Default::default()
     };
     derive_info(&mut model, &tags(row));
+    fix_image_metadata(&mut model);
     Some(model)
 }
 

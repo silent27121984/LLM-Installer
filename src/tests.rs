@@ -7,6 +7,54 @@ fn progress(s: &str, n: u64, t: u64) {
     }
 }
 #[test]
+fn z_image_bundle() {
+    let asset = |name: &str| types::Asset {
+        name: name.into(),
+        ..Default::default()
+    };
+    let mut m = types::Model {
+        kind: "image".into(),
+        name: "Z-Image-Turbo".into(),
+        repo: "MaziyarPanahi/Qwen3-4B-GGUF".into(),
+        quant: "Q4_K_M".into(),
+        file_date: "2025-04-28".into(),
+        files: vec![asset("Qwen3-4B.Q4_K_M.gguf"), types::Asset {
+            url: "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q4_K.gguf".into(),
+            ..asset("z_image_turbo-Q4_0.gguf")
+        }, asset("ae.safetensors")],
+        ..Default::default()
+    };
+    catalog::fix_image_metadata(&mut m);
+    assert_eq!(m.repo, "leejet/Z-Image-Turbo-GGUF");
+    assert_eq!(m.quant, "Q4_K");
+    assert!(m.file_date.is_empty());
+    assert_eq!(catalog::primary_index(&m), 1);
+    for _ in 0..3 {
+        let parts = catalog::z_image_parts(&m).unwrap();
+        assert_eq!(parts.llm.name, "Qwen3-4B.Q4_K_M.gguf");
+        assert_eq!(parts.diffusion.name, "z_image_turbo-Q4_0.gguf");
+        for id in ["sd-cpu", "sd-vulkan"] {
+            assert!(engine::format_limit(id, &m).is_empty());
+        }
+        assert!(!engine::format_limit("llama-cpu", &m).is_empty());
+        let mut incomplete = m.clone();
+        incomplete.files.pop();
+        assert!(!engine::format_limit("sd-cpu", &incomplete).is_empty());
+        m.files.rotate_left(1);
+    }
+    m.files[1].name = "z_image_turbo-Q4_K-00001-of-00002.gguf".into();
+    assert!(!engine::format_limit("sd-cpu", &m).is_empty());
+    m.files[1].name = "z_image_turbo/other.gguf".into();
+    assert!(catalog::z_image_parts(&m).is_none());
+    m.files = vec![asset("z_image_turbo.safetensors")];
+    assert!(!engine::format_limit("sd-cpu", &m).is_empty());
+    m.name = "Stable Diffusion".into();
+    m.repo = "user/sd15".into();
+    m.files = vec![asset("sd15.safetensors")];
+    assert!(engine::format_limit("sd-cpu", &m).is_empty());
+}
+
+#[test]
 fn catalog_shapes() {
     let rows = catalog::bundled();
     assert!(rows.len() > 10);

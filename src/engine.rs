@@ -2,6 +2,8 @@
 mod expanded;
 #[cfg(windows)]
 pub use expanded::{artifacts, supports_mtp};
+#[cfg(windows)]
+pub mod images;
 mod process;
 #[cfg(windows)]
 mod releases;
@@ -189,6 +191,15 @@ pub fn format_limit(id: &str, m: &Model) -> String {
         .into();
     }
     if id.starts_with("sd-") {
+        if crate::catalog::z_image_parts(m).is_some() {
+            return String::new();
+        }
+        let family = format!("{} {} {name}", m.name, m.repo)
+            .to_ascii_lowercase()
+            .replace('_', "-");
+        if family.contains("z-image") {
+            return "Для Z-Image-Turbo нужен комплект из генератора, Qwen3 4B и VAE (ae.safetensors)".into();
+        }
         let full_gguf =
             name.starts_with("stable-diffusion-v1-5-pruned-emaonly-") && name.ends_with(".gguf");
         return if (full_gguf || name.ends_with(".safetensors"))
@@ -430,8 +441,31 @@ fn command(exe: &Path, l: &Launch, progress: &Progress) -> Result<Command> {
                 .arg(strata_input);
         }
         "sd-cpu" | "sd-vulkan" => {
-            cmd.args(["--listen-ip", "127.0.0.1", "--listen-port", "18084", "-m"])
-                .arg(weights);
+            cmd.args(["--listen-ip", "127.0.0.1", "--listen-port", "18084"]);
+            if let Some(parts) = crate::catalog::z_image_parts(&l.selected.model) {
+                let dir = weights.parent().context("Нет папки Z-Image-Turbo")?;
+                for (flag, asset) in [
+                    ("--diffusion-model", parts.diffusion),
+                    ("--llm", parts.llm),
+                    ("--vae", parts.vae),
+                ] {
+                    let file = dir.join(&asset.name);
+                    ensure!(file.is_file(), "Не найден файл {}", asset.name);
+                    cmd.arg(flag).arg(file);
+                }
+                let output = l.root.join("images");
+                fs::create_dir_all(&output)?;
+                cmd.current_dir(exe.parent().context("Нет папки движка")?)
+                    .arg("--output-dir")
+                    .arg(output)
+                    .arg("--model-dir")
+                    .arg(dir)
+                    .args(["--width", "320", "--height", "320"])
+                    .args(["--cfg-scale", "1.0", "--steps", "8", "--mmap", "--threads"])
+                    .arg(l.hardware.cores.max(1).to_string());
+            } else {
+                cmd.arg("-m").arg(weights);
+            }
             return Ok(cmd);
         }
         "whisper" => {
@@ -452,6 +486,18 @@ fn command(exe: &Path, l: &Launch, progress: &Progress) -> Result<Command> {
 }
 fn ready(l: &mut Launch, progress: &Progress) -> Result<()> {
     let m = &l.selected.model;
+    #[cfg(windows)]
+    if let Some(parts) = crate::catalog::z_image_parts(m) {
+        let options = process::get("/sdapi/v1/options", 15)?;
+        let expected = Path::new(&parts.diffusion.name)
+            .file_stem()
+            .and_then(|s| s.to_str());
+        ensure!(
+            expected.is_some() && options["sd_model_checkpoint"].as_str() == expected,
+            "Движок не подтвердил загрузку Z-Image-Turbo"
+        );
+        return Ok(());
+    }
     if m.kind == "image" || m.kind == "audio" {
         return Ok(());
     }

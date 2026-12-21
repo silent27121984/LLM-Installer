@@ -183,6 +183,8 @@ fn show() -> anyhow::Result<()> {
                 "\n",
                 include_str!("ui/skills.js"),
                 "\n",
+                include_str!("ui/images.js"),
+                "\n",
                 include_str!("ui/app.js")
             ),
         );

@@ -145,7 +145,8 @@ fn scan(p: &Prefs) -> Vec<Installed> {
                         copy_dates(&mut m, seed);
                     }
                 }
-                let path = location.join(&m.files[0].name);
+                catalog::fix_image_metadata(&mut m);
+                let path = location.join(&m.files[catalog::primary_index(&m)].name);
                 list.push(install_entry(m, path));
             }
         }
@@ -195,6 +196,7 @@ struct Library {
 impl Library {
     fn add(&mut self, models: Vec<Model>) {
         for mut m in models {
+            catalog::fix_image_metadata(&mut m);
             if let Some(old) = self.models.get(&m.id) {
                 if same_weights(old, &m) {
                     if old.size > 0 && m.size == 0 {
@@ -234,7 +236,7 @@ impl Library {
         "file_date":m.file_date,"published":m.published,"modified":m.modified,
         "approx":if m.size==0 && !m.quant.is_empty() && m.params_b>0.0 && hardware::bits(&m.quant)>0.0 {m.params_b*1e9*(hardware::bits(&m.quant)+0.65)/8.}else{0.},
         "size":m.size,"quant":m.quant,"bits":hardware::bits(&m.quant),"fit":fit.fit,"installed":installed,"mtp":m.mtp,"gated":m.gated});
-        if let Some(f) = m.files.first() {
+        if let Some(f) = m.files.get(catalog::primary_index(m)) {
             row["ext"] = json!(f.name.rsplit('.').next().unwrap_or("").to_ascii_uppercase());
         }
         row
@@ -273,7 +275,7 @@ impl Library {
     }
 }
 pub fn status() -> Value {
-    engine::active().map(|l|json!({"id":l.selected.model.id,"name":l.selected.model.name,"engine":l.engine,"context":l.context,"mtp":l.mtp,"kind":l.selected.model.kind,"serverId":l.selected.server_id,"api":format!("{}/v1",engine::BASE)})).unwrap_or(Value::Null)
+    engine::active().map(|l|json!({"id":l.selected.model.id,"name":l.selected.model.name,"engine":l.engine,"context":l.context,"mtp":l.mtp,"kind":l.selected.model.kind,"imageStudio":catalog::z_image_parts(&l.selected.model).is_some(),"serverId":l.selected.server_id,"api":format!("{}/v1",engine::BASE)})).unwrap_or(Value::Null)
 }
 pub struct App {
     lib: Mutex<Library>,
@@ -618,9 +620,18 @@ impl App {
                     .find(|i| i.model.id == id)
                     .is_some_and(updates::has_previous);
                 return Ok(
-                    json!({"model":m,"row":l.row(&m),"engines":engines,"recommended":recommended,"path":path,"previous":previous}),
+                    json!({"model":m,"row":l.row(&m),"engines":engines,"recommended":recommended,"path":path,"previous":previous,"imageStudio":catalog::z_image_parts(&m).is_some()}),
                 );
             }
+            #[cfg(windows)]
+            "generateImage" => {
+                let _lock = operation()?;
+                return engine::images::generate(v);
+            }
+            #[cfg(windows)]
+            "imageFolder" => return engine::images::open_folder(),
+            #[cfg(windows)]
+            "stopImage" => return engine::images::interrupt(),
             "messages" | "chat" | "clear" => {
                 return chat(op, field(v, "text"), field(v, "skill"), delta);
             }
@@ -646,7 +657,7 @@ impl App {
             let reason = engine::blocked(engine, &m, &hw);
             ensure!(reason.is_empty(), "{reason}");
             ensure!(
-                client != "codex" || engine.starts_with("llama-"),
+                m.kind != "text" || client != "codex" || engine.starts_with("llama-"),
                 "Для Codex CLI выбери llama.cpp с Responses API"
             );
             ensure!(
@@ -743,7 +754,9 @@ impl App {
             }
         };
         let api = engine::start(&mut launch, progress)?;
+        let studio = catalog::z_image_parts(&m).is_some();
         let message = match (m.kind.as_str(), client) {
+            ("image", _) if studio => "Z-Image-Turbo готова".into(),
             ("image" | "audio", _) => {
                 std::process::Command::new(crate::OPEN)
                     .arg(engine::BASE)
@@ -754,7 +767,7 @@ impl App {
             (_, "chat") => "Модель готова к диалогу".into(),
             _ => format!("Открыт {}", crate::clients::open(&launch, &api, progress)?),
         };
-        Ok(json!({"message":message,"chat":client=="chat"&&m.kind=="text"}))
+        Ok(json!({"message":message,"chat":client=="chat"&&m.kind=="text","imageStudio":studio}))
     }
 }
 

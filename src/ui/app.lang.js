@@ -1,4 +1,14 @@
 addTranslations(`
+Генерация прямо в LLM Installer|Generate inside LLM Installer|直接在 LLM Installer 中生成|Generación en LLM Installer|Gerar no LLM Installer|Création dans LLM Installer|Direkt in LLM Installer erstellen|LLM Installer 内で生成|LLM Installer에서 생성|Genera in LLM Installer
+Создать|Generate|生成|Generar|Gerar|Générer|Erstellen|生成|생성|Genera
+Опиши изображение|Describe an image|描述图像|Describe una imagen|Descreva uma imagem|Décris une image|Beschreibe ein Bild|画像を説明してください|이미지를 설명하세요|Descrivi un’immagine
+Например, маяк на скале в лучах заката|For example, a lighthouse on a cliff at sunset|例如，日落时悬崖上的灯塔|Por ejemplo, un faro en un acantilado al atardecer|Por exemplo, um farol num penhasco ao pôr do sol|Par exemple, un phare sur une falaise au coucher du soleil|Zum Beispiel ein Leuchtturm auf einer Klippe bei Sonnenuntergang|例：夕暮れの崖の上の灯台|예시, 노을 지는 절벽 위의 등대|Ad esempio un faro sulla scogliera al tramonto
+На процессоре это может занять несколько минут.|This can take several minutes on a CPU.|在 CPU 上可能需要几分钟。|En CPU puede tardar varios minutos.|Na CPU pode levar vários minutos.|Le calcul sur processeur peut prendre plusieurs minutes.|Auf der CPU kann dies mehrere Minuten dauern.|CPU では数分かかる場合があります。|CPU에서는 몇 분 정도 걸릴 수 있습니다.|Con la CPU può richiedere diversi minuti.
+Папка изображений|Image folder|图像文件夹|Carpeta de imágenes|Pasta de imagens|Dossier des images|Bildordner|画像フォルダー|이미지 폴더|Cartella immagini
+Шаги|Steps|步数|Pasos|Passos|Étapes|Schritte|ステップ数|단계|Passaggi
+Остановить генерацию|Stop generation|停止生成|Detener generación|Parar geração|Arrêter la génération|Erstellung stoppen|生成を停止|생성 중지|Interrompi
+Генерация остановлена|Generation stopped|已停止生成|Generación detenida|Geração interrompida|Génération arrêtée|Erstellung gestoppt|生成を停止しました|생성 중지됨|Generazione interrotta
+Для Z-Image-Turbo нужен комплект из генератора, Qwen3 4B и VAE (ae.safetensors)|Z-Image-Turbo requires the generator, Qwen3 4B and VAE (ae.safetensors)|Z-Image-Turbo 需要生成器、Qwen3 4B 和 VAE (ae.safetensors)|Z-Image-Turbo requiere el generador, Qwen3 4B y VAE (ae.safetensors)|Z-Image-Turbo requer o gerador, Qwen3 4B e VAE (ae.safetensors)|Z-Image-Turbo nécessite le générateur, Qwen3 4B et le VAE (ae.safetensors)|Z-Image-Turbo benötigt Generator, Qwen3 4B und VAE (ae.safetensors)|Z-Image-Turbo には生成モデル、Qwen3 4B、VAE (ae.safetensors) が必要です|Z-Image-Turbo에는 생성기, Qwen3 4B, VAE (ae.safetensors)가 필요합니다|Z-Image-Turbo richiede il generatore, Qwen3 4B e VAE (ae.safetensors)
 Настройки|Settings|设置|Ajustes|Configurações|Paramètres|Einstellungen|設定|설정|Impostazioni
 Назад|Back|返回|Volver|Voltar|Retour|Zurück|戻る|뒤로|Indietro
 Интерфейс|Appearance|外观|Apariencia|Aparência|Apparence|Darstellung|外観|화면|Aspetto

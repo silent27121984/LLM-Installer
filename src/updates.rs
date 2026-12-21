@@ -48,7 +48,10 @@ fn signature(m: &Model) -> Result<String> {
 }
 
 pub fn date(m: &Model) -> Result<String> {
-    let f = m.files.first().context("Нет файлов")?;
+    let f = m
+        .files
+        .get(catalog::primary_index(m))
+        .context("Нет файлов")?;
     if f.url.starts_with("https://raw.githubusercontent.com/") {
         ensure!(catalog::valid_repo(&m.repo), "Нет репозитория");
         let u = Url::parse(&f.url)?;
@@ -132,6 +135,7 @@ pub fn latest(old: &Model) -> Result<Model> {
     let mut m = old.clone();
     m.file_date.clear();
     let mut cache: HashMap<String, Value> = HashMap::new();
+    let primary = catalog::primary_index(&m);
     for (idx, file) in m.files.iter_mut().enumerate() {
         net::safe_name(&file.name)?;
         if file.url.starts_with("https://huggingface.co/") {
@@ -142,7 +146,7 @@ pub fn latest(old: &Model) -> Result<Model> {
             }
             let data = &cache[&url];
             replace_hub(file, &repo, &path, data)?;
-            if idx == 0 {
+            if idx == primary {
                 m.published = library::field(data, "createdAt").into();
                 m.modified = library::field(data, "lastModified").into();
                 m.revision = library::field(data, "sha").into();
