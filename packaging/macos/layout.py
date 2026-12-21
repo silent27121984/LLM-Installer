@@ -24,7 +24,8 @@ def create(root, label, output):
             "icon_size": 110,
             "text_size": 14,
             "icon_locations": POSITIONS,
-            "hide_extensions": ["LLM Installer.app"],
+            # Hiding the extension explicitly adds FinderInfo to the signed
+            # bundle. Leave it to the user's Finder preferences instead.
         },
     )
 
