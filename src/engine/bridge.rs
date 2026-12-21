@@ -1,6 +1,5 @@
-//! Translate a chat client's last user turn into a local image request.
-//! A loopback listener belongs to one sd-server process and exits with it.
-use super::{Server, images, process, timestamp};
+//! Local chat endpoint. OpenCode can also select another installed worker.
+use super::{Server, images, process, router, timestamp};
 use crate::{catalog, library, state_dir, types::Launch};
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -8,21 +7,30 @@ use std::{
     io::{Read, Write},
     os::windows::process::CommandExt,
     process::Command,
-    sync::mpsc,
+    sync::{Arc, mpsc},
     thread,
     time::{Duration, Instant},
 };
 use tiny_http::{Header, Method, Request, Response};
 
-fn alive(pid: u32) -> bool {
-    Server::current()
-        .is_some_and(|s| s.pid == pid && s.launch.is_some_and(|l| l.selected.model.kind == "image"))
+fn endpoint_file(pid: u32, mixed: bool) -> std::path::PathBuf {
+    if mixed {
+        state_dir().join("opencode-bridge.json")
+    } else {
+        state_dir().join(format!("chat-bridge-{pid}.json"))
+    }
 }
 
-pub fn connect(l: &Launch) -> Result<String> {
+pub fn connect(l: &Launch, mixed: bool) -> Result<String> {
     let sd = Server::current().context("Сервер выключен")?;
-    ensure!(sd.launch.as_ref().is_some_and(|v|v.selected.path==l.selected.path && v.selected.model.kind=="image"),"Модель сменилась");
-    let file = state_dir().join(format!("chat-bridge-{}.json", sd.pid));
+    ensure!(
+        sd.launch
+            .as_ref()
+            .is_some_and(|v| v.selected.path == l.selected.path
+                && (mixed || v.selected.model.kind == "image")),
+        "Модель сменилась"
+    );
+    let file = endpoint_file(sd.pid, mixed);
     let exe = std::env::current_exe()?;
     let endpoint = || -> Option<String> {
         let (pid, port): (u32, u16) = library::read(&file)?;
@@ -32,18 +40,24 @@ pub fn connect(l: &Launch) -> Result<String> {
         }
         Some(format!("http://127.0.0.1:{port}/v1"))
     };
-    if let Some(api) = endpoint() {
+    if !mixed && let Some(api) = endpoint() {
         return Ok(api);
     }
     let mut child = Command::new(exe.clone())
-        .arg("--image-bridge")
+        .arg(if mixed {
+            "--opencode-bridge"
+        } else {
+            "--image-bridge"
+        })
         .arg(sd.pid.to_string())
         .env_remove("HF_TOKEN")
         .creation_flags(0x08000000)
         .spawn()?;
     let until = Instant::now() + Duration::from_secs(12);
     while Instant::now() < until {
-        if let Some(api) = endpoint() {
+        if library::read::<(u32, u16)>(&file).is_some_and(|(pid, _)| pid == child.id())
+            && let Some(api) = endpoint()
+        {
             return Ok(api);
         }
         if child.try_wait()?.is_some() {
@@ -55,21 +69,26 @@ pub fn connect(l: &Launch) -> Result<String> {
     bail!("Не удалось открыть локальное подключение для чата")
 }
 
-pub fn serve() -> Result<()> {
+pub fn serve(mixed: bool) -> Result<()> {
     let pid: u32 = std::env::args().nth(2).context("Нет сервера")?.parse()?;
-    ensure!(alive(pid), "Сервер выключен");
+    let session = Arc::new(router::Session::new(pid, mixed)?);
     let http = tiny_http::Server::http("127.0.0.1:0").map_err(|e| anyhow::anyhow!("{e}"))?;
     let addr = http.server_addr().to_ip().context("Адрес чата")?;
-    let file = state_dir().join(format!("chat-bridge-{pid}.json"));
-    library::write(&file, &(std::process::id(), addr.port()))?;
-    while alive(pid) {
+    let file = endpoint_file(pid, mixed);
+    let own = (std::process::id(), addr.port());
+    library::write(&file, &own)?;
+    let owner = || library::read::<(u32, u16)>(&file) == Some(own);
+    while session.alive() && owner() {
         if let Some(r) = http.recv_timeout(Duration::from_secs(1))? {
+            let session = Arc::clone(&session);
             thread::spawn(move || {
-                let _ = handle(r, pid, &addr.to_string());
+                let _ = handle(r, &session, &addr.to_string());
             });
         }
     }
-    let _ = std::fs::remove_file(file);
+    if !mixed && owner() {
+        let _ = std::fs::remove_file(file);
+    }
     Ok(())
 }
 
@@ -117,7 +136,7 @@ fn error(r: Request, code: u16, msg: &str) -> Result<()> {
         json!({"error":{"message":msg,"type":"invalid_request_error"}}),
     )
 }
-fn handle(mut r: Request, pid: u32, addr: &str) -> Result<()> {
+fn handle(mut r: Request, session: &router::Session, addr: &str) -> Result<()> {
     let header = |name: &'static str| {
         r.headers()
             .iter()
@@ -127,18 +146,11 @@ fn handle(mut r: Request, pid: u32, addr: &str) -> Result<()> {
     if header("Host") != Some(addr) || header("Origin").is_some() {
         return error(r, 403, "Loopback clients only");
     }
-    let Some(server) = Server::current().filter(|s| s.pid == pid) else {
-        return error(r, 409, "Server changed");
-    };
-    let l = server.launch.context("Модель")?;
-    let model = &l.selected.server_id;
+    let models = &session.menu.installed;
     let route = r.url().split('?').next().unwrap_or("");
     if r.method() == &Method::Get && route == "/v1/models" {
-        return send_json(
-            r,
-            200,
-            json!({"object":"list","data":[{"id":model,"object":"model","owned_by":"local","created":0}]}),
-        );
+        let rows: Vec<_>=models.iter().map(|m|json!({"id":m.server_id,"name":m.model.name,"object":"model","owned_by":"local","created":0})).collect();
+        return send_json(r, 200, json!({"object":"list","data":rows}));
     }
     let responses = route == "/v1/responses";
     if r.method() != &Method::Post || (!responses && route != "/v1/chat/completions") {
@@ -158,21 +170,36 @@ fn handle(mut r: Request, pid: u32, addr: &str) -> Result<()> {
     let Ok(v) = serde_json::from_slice::<Value>(&buf) else {
         return error(r, 400, "Invalid JSON");
     };
-    if v["model"] != *model {
-        return error(r, 400, "Select the active local model");
+    let Some(item) = models.iter().find(|m| v["model"] == m.server_id) else {
+        return error(r, 400, "Select an installed local model");
+    };
+    let model = &item.server_id;
+    if item.model.kind == "text" {
+        if !v.is_object()
+            || (!responses && !v["messages"].is_array())
+            || (responses && v["input"].is_null())
+        {
+            return error(r, 400, "Missing messages");
+        }
+        let Ok(_lock) = library::operation() else {
+            return error(r, 409, "Дождись завершения текущей операции");
+        };
+        return match session.select(item) {
+            Ok(id) => router::forward(r, v, id, responses),
+            Err(e) => error(r, 503, &format!("{e:#}")),
+        };
     }
     let Some(text) = prompt(&v, responses).filter(|t| !t.is_empty() && t.chars().count() <= 1500)
     else {
         return error(r, 400, "Send an image description up to 1500 characters");
     };
-    let turbo = catalog::z_image_parts(&l.selected.model).is_some();
-    let input =
-        json!({"model":l.selected.model.id,"text":text,"side":320,"steps":if turbo{8}else{20}});
+    let turbo = catalog::z_image_parts(&item.model).is_some();
+    let input = json!({"model":item.model.id,"text":text,"side":320,"steps":if turbo{8}else{20}});
     let Ok(lock) = library::operation() else {
         return error(r, 409, "Дождись завершения текущей операции");
     };
-    if !alive(pid) {
-        return error(r, 409, "Server changed");
+    if let Err(e) = session.select(item) {
+        return error(r, 503, &format!("{e:#}"));
     }
     let task = move || {
         let _lock = lock;

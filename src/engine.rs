@@ -6,6 +6,8 @@ pub use expanded::{artifacts, supports_mtp};
 pub mod bridge;
 #[cfg(windows)]
 pub mod images;
+#[cfg(windows)]
+pub mod router;
 mod process;
 #[cfg(windows)]
 mod releases;

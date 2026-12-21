@@ -74,9 +74,12 @@ fn main() {
     #[cfg(windows)]
     if std::env::args_os()
         .nth(1)
-        .is_some_and(|s| s == "--image-bridge")
+        .is_some_and(|s| s == "--image-bridge" || s == "--opencode-bridge")
     {
-        if let Err(e) = engine::bridge::serve() {
+        let mixed = std::env::args_os()
+            .nth(1)
+            .is_some_and(|s| s == "--opencode-bridge");
+        if let Err(e) = engine::bridge::serve(mixed) {
             eprintln!("{e:#}");
             std::process::exit(1);
         }

@@ -15,6 +15,7 @@ function brand(m){
   return ({audio:'audio-lines',image:'image',embedding:'boxes',video:'monitor'})[m.kind]||'box'
 }
 function nameOf(m){
+  if(m.repo==='unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF')return 'NVIDIA Nemotron 3 Ultra 550B-A55B'
   return ({atomic:'Qwen4 35B-A3B · AtomicChat',huawei:'Qwen4 35B-A3B · Huawei',gsq:'Qwen4 35B-A3B · GSQ-RCO',heabsy:'Qwen4 35B-A3B · Heabsy'})[m.id]||m.name.replace(/[-._ ](UD-|AD-|HC-)?(I?Q\d[\w_]*|F16|BF16)$/i,'')
 }
 function subtitle(m){
@@ -74,7 +75,8 @@ function filterRows(reset=true){
     if(engineFilter&&!engineFilter.has(m.id))return false
     if(matchIds)return matchIds.has(m.id)
     if(!words.length)return true
-    const hay=[m.name,m.repo,m.quant,...m.categories,...m.categories.map(c=>tr(c)),m.ext].join(' ').toLowerCase()
+    const alias=/nemotron[- ]3[- ]ultra/i.test(m.name)?'немотрон 3 ультра нвидиа нвидия':''
+    const hay=[m.name,m.repo,m.quant,...m.categories,...m.categories.map(c=>tr(c)),m.ext,alias].join(' ').toLowerCase()
     return words.every(w=>hay.includes(w))
   })
   // Give installed and representative cross-family models priority.
@@ -216,11 +218,13 @@ function settings(keep=false){
   const selectedEngine=autoEngine?'auto':engine
   const automatic=chosen?option('auto',tr('Авто')+' · '+engineName(d.recommended||engine),selectedEngine):option('',tr('Только скачивание'),'')
   let fieldsHtml=fields(tr('Движок'),`<select id="engine" aria-label="${tr('Движок')}" ${busy||!chosen?'disabled':''}>${automatic}${choices.map(e=>option(e.id,engineName(e.id)+(e.blocked?' · '+tr('недоступен'):''),selectedEngine,e.blocked)).join('')}</select>`,btn('compare',null,tr('Сравнить'),''))
+  if(m.kind==='image'&&d.turbo&&chosen)fieldsHtml+='<div class="dim">'+esc(tr('Z-Image использует генератор, текстовый энкодер и VAE. Движок запускает их вместе.'))+'</div>'
   if(!chosen){
     const why=(r.ext==='BASALT'||r.ext==='STRATA'?choices.find(e=>e.id===r.ext.toLowerCase())?.blocked:choices.find(e=>e.blocked)?.blocked)||tr('Автоматический запуск для этого формата пока не поддерживается.')
     fieldsHtml+=`<div class="dim">${esc(tr(why))}${/[.!?]$/.test(why)?'':'.'} ${tr('Веса можно сохранить на диск.')}</div>`
   }else if(isText||m.kind==='image'){
     fieldsHtml+=fields(tr('Клиент'),`<select id="client" aria-label="${tr('Клиент')}" ${busy?'disabled':''}>${clientChoices().map(c=>option(c.id,tr(c.name)+(clientLimit(c)?' · '+tr('недоступен'):''),client,clientLimit(c))).join('')}</select>`,btn('clientInfo','circle-help','',''))
+    if(client==='opencode'&&!isMac)fieldsHtml+='<div class="dim">'+esc(tr('В OpenCode можно переключать установленные модели. Движок сменится при первом сообщении.'))+'</div>'
     if(client==='freehand')fieldsHtml+=`<div class="dim">${tr('FreeHand работает в Ubuntu через WSL и может выполнять команды без подтверждения.')}</div>`
     if(isText)fieldsHtml+=`<div class="split">${fields(tr('Контекст'),`<select id="ctx" aria-label="${tr('Контекст')}" ${busy?'disabled':''}>${[2048,4096,8192,16384,32768,65536,131072,262144,524288].map(n=>option(n,fmt(n),ctx,engine.endsWith('strata')&&n<8192?tr('Минимум 8K'):'')).join('')}</select>`,btn('context','circle-help','',''))}<label class="toggle" title="${m.mtp&&chosen.mtp?tr('Черновое предсказание следующих токенов'):tr('MTP не подтверждён для этой сборки')}">MTP<input type="checkbox" id="mtp" ${mtp?'checked':''} ${!m.mtp||!chosen.mtp||busy?'disabled':''}/></label></div>`
     else fieldsHtml+='<div class="dim">'+esc(tr(client==='api'?'Локальный API для изображений':client==='sd-ui'?'Локальный интерфейс движка в браузере.':client==='chat'?'Результат появится в чате.':'Клиент получит путь к готовому PNG.'))+'</div>'
@@ -246,7 +250,6 @@ function actions(){
   const test=same&&active.kind==='text'
   let line=supported?btn('start','play',ready?tr('Старт'):tr('Старт · скачать и запустить'),'primary'):ready?'':btn('install','download',tr('Скачать модель'),'primary')
   let extra=ready?btn('explore','folder-open',tr('Файлы')):supported?btn('install','download',tr('Скачать')):''
-  if(same&&['image','text'].includes(active.kind)&&client!=='api')line=btn('start','play',tr('Открыть клиент'),'primary')
   if(test)extra+=btn('benchmark','gauge',tr('Тест'))
   if(active)extra+=btn('stop','square',tr('Стоп'))
   else if(supported&&detail.model.kind==='text')extra+=btn('compare','gauge',tr('Скорость'))
@@ -289,7 +292,8 @@ function item(icon,name,desc,right='',extra=''){
 }
 function compare(){
   if(!detail)return
-  let body=`<div class="info">${esc(detail.model.name)} · ${fmt(ctx)}${mtp?' · MTP':''}<br>${tr('Прогноз относится к генерации ответа. Для фактического замера запусти модель и нажми «Тест».')}</div>`
+  const isImage=detail.model.kind==='image'
+  let body=isImage?`<div class="info">${esc(detail.model.name)}<br>${esc(tr('Показаны движки для генерации изображений. Текстовые движки для этого не подходят.'))}</div>`:`<div class="info">${esc(detail.model.name)} · ${fmt(ctx)}${mtp?' · MTP':''}<br>${tr('Прогноз относится к генерации ответа. Для фактического замера запусти модель и нажми «Тест».')}</div>`
   for(const e of detail.engines){
     const info=state.engines.find(s=>s.id===e.id)
     if(!info.kinds.includes(detail.model.kind))continue

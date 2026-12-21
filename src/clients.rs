@@ -250,6 +250,7 @@ struct Profile<'a> {
     api: &'a str,
     selected: &'a str,
     names: BTreeMap<&'a str, &'a str>,
+    images: std::collections::BTreeSet<&'a str>,
     context: u32,
     output: u32,
     workspace: PathBuf,
@@ -274,12 +275,15 @@ impl<'a> Profile<'a> {
             "Для этого формата нужен другой клиент"
         );
         let mut names = BTreeMap::new();
+        let mut images = std::collections::BTreeSet::new();
         for item in launch
             .installed
             .iter()
             .chain(std::iter::once(&launch.selected))
         {
-            if item.model.kind != launch.selected.model.kind {
+            if !matches!(item.model.kind.as_str(), "text" | "image")
+                || (item.model.kind != launch.selected.model.kind && launch.client != "opencode")
+            {
                 continue;
             }
             ensure!(
@@ -291,6 +295,9 @@ impl<'a> Profile<'a> {
                 "Некорректный идентификатор модели"
             );
             names.insert(item.server_id.as_str(), item.model.name.as_str());
+            if item.model.kind == "image" {
+                images.insert(item.server_id.as_str());
+            }
         }
         let skill_dirs = if launch.selected.model.kind == "text" {
             crate::skills::active_dirs(&launch.selected.model.id, &launch.client)?
@@ -314,6 +321,7 @@ impl<'a> Profile<'a> {
             api: api.trim_end_matches('/'),
             selected: &launch.selected.server_id,
             names,
+            images,
             context: launch.context,
             output: 4096.min(launch.context / 4),
             workspace,
@@ -355,11 +363,19 @@ impl<'a> Profile<'a> {
         });
         for (&id, &label) in &self.names {
             for (suffix, mode, max) in [("fast", "Chat", 1024), ("code", "Code", 2048)] {
+                let picture = self.images.contains(id);
+                if picture && suffix == "code" {
+                    continue;
+                }
                 let mut model = template["providers"]["qwen-local"]["models"]
                     [format!("qwen4-{suffix}")]
                 .clone();
                 model["modelID"] = json!(id);
-                model["name"] = json!(format!("{label} · {mode}"));
+                model["name"] = if picture {
+                    json!(label)
+                } else {
+                    json!(format!("{label} · {mode}"))
+                };
                 model["limit"] = json!({"context": self.context, "output": self.output.min(max)});
                 models.insert(format!("{}-{suffix}", opencode_key(id)), model);
             }
@@ -664,6 +680,9 @@ fn open_opencode(exe: &Path, profile: &Profile) -> Result<String> {
                 let names = String::from_utf8_lossy(&result.stdout);
                 if profile.names.keys().all(|id| {
                     ["fast", "code"].iter().all(|kind| {
+                        if *kind == "code" && profile.images.contains(id) {
+                            return true;
+                        }
                         let name = format!("qwen-local/{}-{kind}", opencode_key(id));
                         names.lines().any(|line| line.trim() == name)
                     })
@@ -882,6 +901,55 @@ pub fn open(launch: &Launch, base_url: &str, progress: &Progress) -> Result<Stri
     #[cfg(target_os = "macos")]
     launch_terminal(&cmd)?;
     Ok(client.name.clone())
+}
+#[cfg(all(test, windows))]
+#[test]
+fn opencode_keeps_text_and_image_models() -> Result<()> {
+    let temp = env::temp_dir().join(format!(
+        "llm-opencode-{}-{}",
+        std::process::id(),
+        crate::engine::timestamp()
+    ));
+    let state = temp.join("setup-state");
+    fs::create_dir_all(&state)?;
+    crate::TEST_STATE.with(|s| *s.borrow_mut() = Some(state));
+    let entry = |kind: &str, id: &str, name: &str| crate::types::Installed {
+        model: crate::types::Model {
+            kind: kind.into(),
+            id: id.into(),
+            name: name.into(),
+            ..Default::default()
+        },
+        server_id: crate::library::sender_id(id),
+        ..Default::default()
+    };
+    let models = vec![
+        entry("text", "atomic", "AtomicChat"),
+        entry("image", "gallery-test", "Z-Image-Turbo"),
+    ];
+    for selected in &models {
+        let launch = Launch {
+            selected: selected.clone(),
+            installed: models.clone(),
+            client: "opencode".into(),
+            context: 32768,
+            ..Default::default()
+        };
+        let (dir, active) = Profile::new(&launch, "http://127.0.0.1:41415/v1")?.opencode()?;
+        let config = load_or(&dir.join("opencode.json"), json!({}))?;
+        let items = &config["providers"]["qwen-local"]["models"];
+        assert_eq!(items.as_object().unwrap().len(), 3);
+        assert_eq!(items["qwen4-fast"]["modelID"], "qwen4-local");
+        assert_eq!(items["qwen4-code"]["name"], "AtomicChat · Code");
+        assert_eq!(items["gallery-test-fast"]["name"], "Z-Image-Turbo");
+        assert_eq!(
+            items[active.strip_prefix("qwen-local/").unwrap()]["modelID"],
+            selected.server_id
+        );
+    }
+    crate::TEST_STATE.with(|s| *s.borrow_mut() = None);
+    fs::remove_dir_all(temp)?;
+    Ok(())
 }
 #[cfg(test)]
 pub fn check_skill_profile(l: &Launch, enabled: bool) -> Result<()> {

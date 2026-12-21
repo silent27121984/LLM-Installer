@@ -18,6 +18,7 @@ use url::Url;
 const GALLERY: &str =
     "https://raw.githubusercontent.com/mudler/LocalAI/master/gallery/models/index.yaml";
 const HUB: &str = "https://huggingface.co";
+const NEMOTRON_ULTRA: &str = "unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF";
 const GITHUB: &str = "https://api.github.com";
 const QUERIES_PER_PAGE: usize = 4;
 static SHARD: LazyLock<Regex> =
@@ -439,6 +440,11 @@ pub fn bundled() -> Vec<Model> {
     for repo in seeds {
         models.extend(hub_models(&repo, ""));
     }
+    let ultra = serde_json::from_str(include_str!("../assets/nemotron-ultra.json"))
+        .expect("Nemotron Ultra manifest");
+    let mut variants = hub_models(&ultra, "");
+    variants.sort_by_key(|model| model.size);
+    models.extend(variants);
     models
 }
 
@@ -524,6 +530,20 @@ fn variants(
             ..Default::default()
         };
         derive_info(&mut model, tags);
+        if repo.eq_ignore_ascii_case(NEMOTRON_ULTRA) {
+            model.params_b = 550.0;
+            model.active_b = 55.0;
+            if title.ends_with("-MXFP4_MOE") {
+                model.quant = "MXFP4_MOE".into();
+            }
+            model.name = format!("NVIDIA Nemotron 3 Ultra 550B-A55B · {}", model.quant);
+            for category in ["Программирование", "Рассуждения", "Инструменты"]
+            {
+                if !model.categories.iter().any(|c| c == category) {
+                    model.categories.push(category.into());
+                }
+            }
+        }
         if repo.eq_ignore_ascii_case("unsloth/Qwen4-35B-A3B-GGUF") {
             model.params_b = 35.0;
             model.active_b = 3.0;

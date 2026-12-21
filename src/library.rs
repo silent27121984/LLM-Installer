@@ -162,6 +162,10 @@ fn scan(p: &Prefs) -> Vec<Installed> {
     list.sort_by(|a, b| a.server_id.cmp(&b.server_id));
     list
 }
+#[cfg(windows)]
+pub fn opencode_catalog(launch: &Launch) -> Launch {
+    engine::router::catalog(launch, scan(&Prefs::load()))
+}
 fn same_weights(a: &Model, b: &Model) -> bool {
     a.files.len() == b.files.len()
         && a.files.iter().zip(&b.files).all(|(f, g)| {
@@ -771,8 +775,17 @@ impl App {
         };
         let api = engine::start(&mut launch, progress)?;
         #[cfg(windows)]
-        let api = if m.kind == "image" && !matches!(client, "chat" | "api" | "sd-ui") {
-            engine::bridge::connect(&launch)?
+        let api = if client == "opencode" && matches!(m.kind.as_str(), "text" | "image") {
+            let menu = opencode_catalog(&launch);
+            if engine::router::needs_router(&launch, &menu) {
+                let url = engine::bridge::connect(&launch, true)?;
+                launch = menu;
+                url
+            } else {
+                api
+            }
+        } else if m.kind == "image" && !matches!(client, "chat" | "api" | "sd-ui") {
+            engine::bridge::connect(&launch, false)?
         } else {
             api
         };

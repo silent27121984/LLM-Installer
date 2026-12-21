@@ -55,6 +55,39 @@ fn z_image_bundle() {
 }
 
 #[test]
+fn nemotron_ultra_catalog() {
+    let variants: Vec<_> = catalog::bundled()
+        .into_iter()
+        .filter(|m| m.repo == "unsloth/NVIDIA-Nemotron-3-Ultra-550B-A55B-GGUF")
+        .collect();
+    assert_eq!(variants.len(), 22);
+    assert_eq!(variants.iter().map(|m| m.files.len()).sum::<usize>(), 203);
+    assert_eq!(variants[0].size, 188_031_516_192);
+    assert_eq!(variants[0].quant, "UD-IQ1_M");
+    let desktop = types::Hardware {
+        ram: 32 << 30,
+        ..Default::default()
+    };
+    let mut quants = std::collections::HashSet::new();
+    for model in variants {
+        assert!(quants.insert(model.quant.clone()), "{}", model.quant);
+        assert!(!model.quant.is_empty() && model.kind == "text");
+        assert_eq!((model.params_b, model.active_b), (550., 55.));
+        assert!(model.file_date.starts_with("2026-06-04"));
+        assert!(
+            model
+                .files
+                .iter()
+                .all(|f| f.url.contains(&model.revision) && f.sha256.len() == 64)
+        );
+        assert!(engine::blocked("llama-cpu", &model, &desktop).is_empty());
+        assert_eq!(
+            hardware::estimate(&model, &desktop, "llama-cpu", 16384, false).fit,
+            "low"
+        );
+    }
+}
+#[test]
 fn catalog_shapes() {
     let rows = catalog::bundled();
     assert!(rows.len() > 10);
