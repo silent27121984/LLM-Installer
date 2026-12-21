@@ -270,7 +270,7 @@ impl<'a> Profile<'a> {
             "Для клиента нужен локальный адрес API /v1"
         );
         ensure!(
-            launch.selected.model.kind == "text",
+            matches!(launch.selected.model.kind.as_str(), "text" | "image"),
             "Для этого формата нужен другой клиент"
         );
         let mut names = BTreeMap::new();
@@ -279,7 +279,7 @@ impl<'a> Profile<'a> {
             .iter()
             .chain(std::iter::once(&launch.selected))
         {
-            if item.model.kind != "text" {
+            if item.model.kind != launch.selected.model.kind {
                 continue;
             }
             ensure!(
@@ -292,7 +292,11 @@ impl<'a> Profile<'a> {
             );
             names.insert(item.server_id.as_str(), item.model.name.as_str());
         }
-        let skill_dirs = crate::skills::active_dirs(&launch.selected.model.id, &launch.client)?;
+        let skill_dirs = if launch.selected.model.kind == "text" {
+            crate::skills::active_dirs(&launch.selected.model.id, &launch.client)?
+        } else {
+            Vec::new()
+        };
         let workspace = if !skill_dirs.is_empty()
             && matches!(
                 launch.client.as_str(),
@@ -830,7 +834,7 @@ pub fn open(launch: &Launch, base_url: &str, progress: &Progress) -> Result<Stri
         }
         "codex" => {
             ensure!(
-                launch.engine.starts_with("llama-"),
+                launch.engine.starts_with("llama-") || launch.selected.model.kind == "image",
                 "Для Codex CLI выбери llama.cpp с Responses API"
             );
             let dir = home().join("codex-local-profile");

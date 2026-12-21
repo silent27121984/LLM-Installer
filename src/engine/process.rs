@@ -157,13 +157,17 @@ pub(super) fn listening() -> bool {
 
 #[cfg(windows)]
 pub(super) fn listener_pid() -> Result<u32> {
+    listener_pid_on(API_PORT)
+}
+#[cfg(windows)]
+pub(super) fn listener_pid_on(port: u16) -> Result<u32> {
     let program = PathBuf::from(std::env::var_os("SystemRoot").context("Windows")?)
         .join("System32/netstat.exe");
     let output = Command::new(program)
         .args(["-ano", "-p", "tcp"])
         .creation_flags(0x08000000)
         .output()?;
-    let listener = format!("127.0.0.1:{API_PORT}");
+    let listener = format!("127.0.0.1:{port}");
     for line in String::from_utf8_lossy(&output.stdout).lines() {
         let fields: Vec<_> = line.split_ascii_whitespace().collect();
         if fields.len() == 5 && fields[1] == listener && fields[2] == "0.0.0.0:0" {

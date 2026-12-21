@@ -249,11 +249,15 @@ impl Library {
             .map(|m| self.row(m))
             .collect();
         let mut clients = crate::clients::options();
+        #[cfg(windows)]
+        for c in &mut clients {
+            c.kinds.push("image".into());
+        }
         for (id, name, description) in [
             (
                 "chat",
-                "Встроенный чат",
-                "Диалоги в окне LLM Installer. История сохраняется на этом ПК.",
+                "LLM Harness · Встроенный",
+                "Отдельный клиент в комплекте. История сохраняется на этом ПК.",
             ),
             (
                 "api",
@@ -266,7 +270,7 @@ impl Library {
                 name: name.into(),
                 description: description.into(),
                 installed: true,
-                kinds: vec!["text".into()],
+                kinds: vec!["text".into(), "image".into()],
                 ..Default::default()
             })
         }
@@ -275,7 +279,7 @@ impl Library {
     }
 }
 pub fn status() -> Value {
-    engine::active().map(|l|json!({"id":l.selected.model.id,"name":l.selected.model.name,"engine":l.engine,"context":l.context,"mtp":l.mtp,"kind":l.selected.model.kind,"imageStudio":catalog::z_image_parts(&l.selected.model).is_some(),"serverId":l.selected.server_id,"api":format!("{}/v1",engine::BASE)})).unwrap_or(Value::Null)
+    engine::active().map(|l|json!({"id":l.selected.model.id,"name":l.selected.model.name,"engine":l.engine,"context":l.context,"mtp":l.mtp,"kind":l.selected.model.kind,"turbo":catalog::z_image_parts(&l.selected.model).is_some(),"serverId":l.selected.server_id,"api":format!("{}/v1",engine::BASE)})).unwrap_or(Value::Null)
 }
 pub struct App {
     lib: Mutex<Library>,
@@ -350,7 +354,7 @@ impl App {
         &self,
         v: &Value,
         progress: &Progress,
-        delta: impl FnMut(&str),
+        _delta: impl FnMut(&str),
     ) -> Result<Value> {
         let op = field(v, "op");
         let id = field(v, "model");
@@ -620,20 +624,9 @@ impl App {
                     .find(|i| i.model.id == id)
                     .is_some_and(updates::has_previous);
                 return Ok(
-                    json!({"model":m,"row":l.row(&m),"engines":engines,"recommended":recommended,"path":path,"previous":previous,"imageStudio":catalog::z_image_parts(&m).is_some()}),
+                    json!({"model":m,"row":l.row(&m),"engines":engines,"recommended":recommended,"path":path,"previous":previous,
+                        "turbo":catalog::z_image_parts(&m).is_some()}),
                 );
-            }
-            #[cfg(windows)]
-            "generateImage" => {
-                let _lock = operation()?;
-                return engine::images::generate(v);
-            }
-            #[cfg(windows)]
-            "imageFolder" => return engine::images::open_folder(),
-            #[cfg(windows)]
-            "stopImage" => return engine::images::interrupt(),
-            "messages" | "chat" | "clear" => {
-                return chat(op, field(v, "text"), field(v, "skill"), delta);
             }
             "scores" => return Ok(json!(scores())),
             "benchmark" => {
@@ -643,7 +636,27 @@ impl App {
             "install" | "start" => {}
             _ => bail!("Неизвестная команда"),
         }
-        let _lock = operation()?;
+        // A running generation holds the operation lock. Opening another window
+        // is safe as long as it attaches to the same backend without changing it.
+        let _lock = match operation() {
+            Ok(lock) => lock,
+            Err(_)
+                if op == "start"
+                    && field(v, "client") == "chat"
+                    && engine::active().is_some_and(|l| {
+                        l.selected.model.id == id
+                            && l.engine == field(v, "engine")
+                            && (l.selected.model.kind == "image"
+                                || l.selected.model.kind == "text"
+                                    && l.context == ctx
+                                    && l.mtp == mtp)
+                    }) =>
+            {
+                crate::harness::open(id, field(v, "skill"))?;
+                return Ok(json!({"message":"Открыт LLM Harness"}));
+            }
+            Err(e) => return Err(e),
+        };
         let mut m = self.model(id)?;
         let (root, installed, hw) = {
             let l = self.get();
@@ -664,7 +677,10 @@ impl App {
                 !mtp || engine::supports_mtp(engine),
                 "MTP не поддерживается движком"
             );
-            if m.kind == "text" && !matches!(client, "chat" | "api") {
+            if matches!(m.kind.as_str(), "text" | "image")
+                && !matches!(client, "chat" | "api")
+                && !(m.kind == "image" && client == "sd-ui")
+            {
                 let c = crate::clients::options()
                     .into_iter()
                     .find(|c| c.id == client)
@@ -714,7 +730,7 @@ impl App {
             if op == "start" {
                 l.prefs.engine = engine.into();
                 l.prefs.auto_engine = v["autoEngine"] == true;
-                if m.kind == "text" {
+                if matches!(m.kind.as_str(), "text" | "image") && client != "sd-ui" {
                     l.prefs.client = client.into()
                 }
                 l.prefs.context = ctx;
@@ -754,89 +770,31 @@ impl App {
             }
         };
         let api = engine::start(&mut launch, progress)?;
-        let studio = catalog::z_image_parts(&m).is_some();
+        #[cfg(windows)]
+        let api = if m.kind == "image" && !matches!(client, "chat" | "api" | "sd-ui") {
+            engine::bridge::connect(&launch)?
+        } else {
+            api
+        };
         let message = match (m.kind.as_str(), client) {
-            ("image", _) if studio => "Z-Image-Turbo готова".into(),
-            ("image" | "audio", _) => {
+            ("text" | "image", "chat") => {
+                crate::harness::open(&m.id, field(v, "skill"))?;
+                "Открыт LLM Harness".into()
+            }
+            ("image", "api") => format!("Сервер готов · {api}/images/generations"),
+            ("image", "sd-ui") | ("audio", _) => {
                 std::process::Command::new(crate::OPEN)
                     .arg(engine::BASE)
                     .spawn()?;
                 format!("Открыт интерфейс · {}", engine::BASE)
             }
             ("embedding", _) | (_, "api") => format!("Сервер готов · {api}"),
-            (_, "chat") => "Модель готова к диалогу".into(),
             _ => format!("Открыт {}", crate::clients::open(&launch, &api, progress)?),
         };
-        Ok(json!({"message":message,"chat":client=="chat"&&m.kind=="text","imageStudio":studio}))
+        Ok(json!({"message":message}))
     }
 }
 
-fn chat(op: &str, text: &str, skill: &str, mut delta: impl FnMut(&str)) -> Result<Value> {
-    let l = engine::active().context("Выбери текстовую модель и нажми «Старт»")?;
-    ensure!(
-        l.selected.model.kind == "text",
-        "Для диалога нужна текстовая модель"
-    );
-    net::safe_name(&l.selected.model.id)?;
-    let path = state_dir().join(format!("dialog-{}.json", l.selected.model.id));
-    let mut messages: Vec<Value> = read(&path).unwrap_or_default();
-    if op == "messages" {
-        return Ok(json!(messages));
-    }
-    let _lock = operation()?;
-    if op == "clear" {
-        write(&path, &Vec::<Value>::new())?;
-        return Ok(json!([]));
-    }
-    ensure!(!text.trim().is_empty(), "Введи сообщение");
-    let instruction = crate::skills::chat_prompt(&l.selected.model.id, skill)?;
-    let limit = (l.context as usize * 3 / 4)
-        .saturating_sub(128)
-        .saturating_sub(instruction.as_ref().map_or(0, |s| s.len() + 16));
-    ensure!(
-        text.len() + 16 <= limit,
-        "Сообщение и инструкции не помещаются в окно. Увеличь контекст, отключи скилл или сократи текст."
-    );
-    messages.push(json!({"role":"user","content":text}));
-    let mut used = 0;
-    let mut at = messages.len();
-    for msg in messages.iter().rev() {
-        used += field(msg, "content").len() + 16;
-        if used > limit {
-            break;
-        }
-        at -= 1;
-    }
-    if messages[at]["role"] == "assistant" {
-        at += 1
-    }
-    let mut answer = String::new();
-    let mut request = Vec::new();
-    if let Some(prompt) = instruction {
-        request.push(json!({"role":"system","content":prompt}));
-    }
-    request.extend_from_slice(&messages[at..]);
-    let body = json!({"model":l.selected.server_id,"messages":request,"temperature":0.6,"stream":true,"max_tokens":2048.min(l.context/4)});
-    let reply = net::local(
-        &format!("{}/v1", engine::BASE),
-        "/chat/completions",
-        Some(&body),
-        |s| {
-            answer.push_str(s);
-            delta(s)
-        },
-    )?;
-    if answer.is_empty() {
-        answer = field(&reply["choices"][0]["message"], "content").into()
-    }
-    ensure!(
-        !answer.trim().is_empty(),
-        "Модель не вернула текст. Проверь шаблон диалога."
-    );
-    messages.push(json!({"role":"assistant","content":answer}));
-    write(&path, &messages)?;
-    Ok(json!({"answer":answer,"omitted":at,"rate":reply["timings"]["predicted_per_second"]}))
-}
 fn scores() -> Vec<Value> {
     read(&state_dir().join("llm-bench.json")).unwrap_or_default()
 }

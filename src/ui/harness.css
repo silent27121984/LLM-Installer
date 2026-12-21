@@ -1,0 +1,30 @@
+#thread{flex:1;overflow:auto;padding-right:8px;display:flex;flex-direction:column;gap:13px;margin:10px 0 18px;user-select:text}
+.msg{border-radius:13px;background:var(--chip);padding:12px 16px;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap;max-width:90%;width:fit-content}
+.msg.user{background:var(--bubble);color:var(--ink);align-self:flex-end}
+.compose{border-radius:11px;padding:10px;border:1px solid var(--track);display:flex;align-items:end;gap:10px}
+.compose textarea{border:none;background:transparent;outline:none;padding:5px;resize:none;flex:1;font-size:14px}
+.compose .primary{width:38px;height:38px}
+body{display:flex;justify-content:center;--rail:0px;--detail:0px}
+main{width:min(100%,960px);padding:0 clamp(16px,4vw,36px)}
+header{padding:0;height:79px;border-bottom:1px solid var(--line);margin-bottom:5px}
+.avatar{width:36px;height:36px;border-radius:11px;background:var(--ink);color:var(--canvas);display:grid;place-items:center;flex:none}
+.avatar .i{height:20px;width:20px}
+.name{flex:1;min-width:0}
+.name h2{font-size:16px;display:block}
+.name .dim{font-size:11.5px}
+#thread{min-height:0;padding:16px 8px 14px 0;margin-right:-8px;gap:18px}
+.empty{margin:auto;align-content:center}
+.msg{font-size:14px;max-width:90%;background:transparent;padding:6px;flex-shrink:0}
+.msg.user{padding:10px 15px}
+.msg img{width:auto;height:auto;max-width:min(100%,65vh);max-height:47vh;border-radius:12px;display:block;margin-bottom:8px}
+.msg .dim{display:block;font-size:12px;user-select:text}
+.compose{background:var(--panel);border-color:var(--border);border-radius:16px;align-items:center}
+.compose:focus-within{border-color:var(--muted)}
+.compose textarea{line-height:1.55;min-width:0;box-shadow:none;outline:none!important;user-select:text}
+.compose .primary{border-radius:50%}
+#options{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:11px}
+#options label{display:flex;gap:9px;align-items:center}
+#options select{height:31px;max-width:310px}
+#note{padding:9px 0 15px;min-height:42px}
+#toast{bottom:105px}
+@media(max-width:570px){#tools .outline{font-size:0;gap:0}#options{gap:9px}}

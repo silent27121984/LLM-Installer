@@ -13,9 +13,8 @@ static JOB: Mutex<Option<Server>> = Mutex::new(None);
 fn studio(server: &Server) -> Result<&Launch> {
     let l = server.launch.as_ref().context("Нажми «Старт»")?;
     ensure!(
-        matches!(l.engine.as_str(), "sd-cpu" | "sd-vulkan")
-            && catalog::z_image_parts(&l.selected.model).is_some(),
-        "Запусти Z-Image-Turbo"
+        matches!(l.engine.as_str(), "sd-cpu" | "sd-vulkan") && l.selected.model.kind == "image",
+        "Запусти модель для изображений"
     );
     Ok(l)
 }
@@ -72,6 +71,8 @@ pub fn generate(v: &Value) -> Result<Value> {
         "Модель сменилась. Нажми «Старт»"
     );
     let dir = folder(launch)?;
+    let turbo = catalog::z_image_parts(&launch.selected.model).is_some();
+    let prefix = if turbo { "Z-Image-Turbo" } else { "Image" };
     let prompt = library::field(v, "text").trim();
     let side = v["side"].as_u64().unwrap_or_default();
     let steps = v["steps"].as_u64().unwrap_or_default();
@@ -80,11 +81,11 @@ pub fn generate(v: &Value) -> Result<Value> {
         "Введи описание до 1500 символов"
     );
     ensure!(
-        matches!(side, 256 | 320 | 512 | 768 | 1024) && matches!(steps, 4 | 8),
+        matches!(side, 256 | 320 | 512 | 768 | 1024) && matches!(steps, 4 | 8 | 20 | 30),
         "Проверь параметры изображения"
     );
     let req = json!({"prompt":prompt,"width":side,"height":side,"steps":steps,
-        "cfg_scale":1.0,"sampler_name":"Euler","batch_size":1,"seed":-1});
+        "cfg_scale":if turbo {1.0}else{7.0},"sampler_name":"Euler","batch_size":1,"seed":-1});
     *JOB.lock().unwrap() = Some(server);
     let reply = process::request("/sdapi/v1/txt2img", Some(req), 7200);
     ensure!(
@@ -92,9 +93,9 @@ pub fn generate(v: &Value) -> Result<Value> {
         "Генерация остановлена"
     );
     let (b64, png) = png_from_response(&reply?, side)?;
-    let name = format!("Z-Image-Turbo-{}.png", timestamp());
+    let name = format!("{prefix}-{}.png", timestamp());
     let path = dir.join(&name);
     let mut output = fs::File::create_new(&path).context("Не удалось сохранить PNG")?;
     output.write_all(&png)?;
-    Ok(json!({"png":b64,"name":name}))
+    Ok(json!({"png":b64,"name":name,"path":path}))
 }

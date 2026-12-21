@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ru" data-theme="INIT_THEME"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LLM Harness</title><style>/*FONT*//*CSS*/</style></head>
+<body>
+<!--ICONS-->
+<main>
+<header><div class="avatar" id="mark"></div><div class="name"><h2 class="trunc" id="title">LLM Harness</h2><span id="engine" class="dim"></span></div><div id="tools"></div></header>
+<section id="thread" role="log"></section>
+<footer>
+  <div id="options"></div>
+  <div class="compose"><textarea rows="2" id="input"></textarea><button class="primary" data-do="send" id="send"></button></div>
+  <div id="note" class="dim" role="status"></div>
+</footer>
+</main>
+<div id="toast" hidden role="status"></div>
+<dialog id="dialog"><div id="modal"></div><button class="icon close" data-do="close"></button></dialog>
+<script>'use strict'
+const uiPrefs=INIT_PREFS,appVersion='APP_VERSION',isMac='INIT_PLATFORM'==='macos',appleSilicon=isMac&&'INIT_ARCH'==='aarch64'
+/*JS*/</script></body></html>

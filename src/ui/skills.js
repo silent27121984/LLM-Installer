@@ -213,7 +213,7 @@ function skillTargets(s){
 function skTitle(m){return nameOf(m)+(m.quant?' · '+m.quant:'')+(m.installed?'':' · '+tr('требуется загрузка'))}
 const skHelp={
   all:'Привязать к этой модели во всех 10 клиентах, встроенном чате и API. Пакет добавляется в библиотеку. В FreeHand агент может выполнять команды без подтверждения.',
-  chat:'Выбери скилл над перепиской. Встроенный чат читает текст инструкции, запуск скриптов недоступен.',
+  chat:'Выбери скилл рядом с полем ввода. LLM Harness читает текст инструкции, запуск скриптов недоступен.',
   opencode:'При старте откроется профиль Code. Скилл доступен агенту по имени и описанию. Можно попросить явно применить его.',
   pi:'Pi загрузит пакет при старте. Введи /skill:имя или опиши задачу.',
   codex:'Запусти Codex CLI через llama.cpp. Введи $ и имя скилла в рабочей папке профиля.',
@@ -252,7 +252,7 @@ function skillPanel(){
     <div class="fields">
     ${fields(tr('Модель'),`<select aria-label="${esc(tr('Модель для скилла'))}" id="skModel">${option('',tr('Автовыбор'),p.model)}${text.map(m=>option(m.id,skTitle(m),p.model)).join('')}</select>`,btn('sk-catalog',null,tr('Каталог'),''))}
     <div class="skChoice">${ico(chosen?.installed?'circle-check':'info')}<span>${esc(chosen?skTitle(chosen):tr('Выбери текстовую модель в каталоге'))}</span></div>
-    ${fields(tr('Клиент'),`<select id="skClient" aria-label="${esc(tr('Клиент для скилла'))}">${option('',tr('Авто')+' · '+tr(state.clients.find(c=>c.id===client&&!c.blocked)?.name||'Встроенный чат'),p.client)}${option('all',tr('Все клиенты'),p.client)}${state.clients.map(c=>option(c.id,tr(c.name),p.client,c.blocked?tr(c.blocked):'')).join('')}</select>`,btn('sk-all',null,whole?tr('Выбрать один'):tr('Все клиенты'),''))}
+    ${fields(tr('Клиент'),`<select id="skClient" aria-label="${esc(tr('Клиент для скилла'))}">${option('',tr('Авто')+' · '+tr(state.clients.find(c=>c.id===client&&!c.blocked)?.name||'LLM Harness · Встроенный'),p.client)}${option('all',tr('Все клиенты'),p.client)}${state.clients.map(c=>option(c.id,tr(c.name),p.client,c.blocked?tr(c.blocked):'')).join('')}</select>`,btn('sk-all',null,whole?tr('Выбрать один'):tr('Все клиенты'),''))}
     <div class="dim">${esc(tr(isMac&&whole?'Для всех клиентов этой модели, включая чат и API.':skHelp[target]||''))}</div></div>
     ${links.length?`<div class="skLinks"><b>${esc(tr('Подключено'))} · ${links.length}</b>${links.map(b=>`<div><button data-do="sk-pair" data-id="${p.links.indexOf(b)}"><span>${esc(tr(state.clients.find(c=>c.id===b.client)?.name||b.client))} · ${esc(models.get(b.model)?.name||b.model)}</span></button>${btn('sk-off','x','','icon','data-id="'+p.links.indexOf(b)+'" title="'+esc(tr('Отключить от этой пары'))+'"')}</div>`).join('')}</div>`:''}
     </div><div class="skActions">${linked?`<div class="skReady">${ico('circle-check')}${esc(tr('Подключено'))} · ${esc(name)}</div>`:''}${actions}${btn('sk-export','folder',tr('В другой клиент…'),'skExport',p.review==='loading'?'disabled':'')}</div>`
@@ -429,7 +429,6 @@ document.addEventListener('change',e=>{
   if(id==='skillOrder'){p.order=v;renderSkills()}
   if(id==='skClient'){p.client=v;skillPanel()}
   if(id==='skModel'){p.model=v;skillPanel()}
-  if(id==='chatSkill'&&active)p.chat[active.id]=v
 })
 document.addEventListener('input',e=>{
   if(e.target.id!=='skillSearch')return

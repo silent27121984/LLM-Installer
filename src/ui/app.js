@@ -1,51 +1,13 @@
 'use strict'
-const $=id=>document.getElementById(id)
-const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])
-const ico=x=>`<svg class="i" aria-hidden="true"><use href="#i-${x}"/></svg>`
-const btn=(action,icon,label,cls='outline',extra='')=>`<button class="${cls}" data-do="${action}" ${extra}>${icon?ico(icon):''}${esc(tr(label))}</button>`
-const num=(n,d=0)=>Number(n).toLocaleString(uiLang,{maximumFractionDigits:d})
-const size=n=>!n?'—':n>=1e12?num(n/1e12,2)+' '+tr('ТБ'):n>=1e9?num(n/1e9,1)+' '+tr('ГБ'):num(n/1e6,1)+' '+tr('МБ')
-const mem=n=>num(n/2**30,1)+' '+tr('ГиБ')
-const fmt=n=>num(n/1024,1)+'K'
-const option=(id,name,selected,disabled='')=>`<option value="${esc(id)}" ${id===selected?'selected':''} ${disabled?'disabled':''} title="${esc(tr(disabled))}">${esc(name)}</option>`
 const categories=['Чат','Программирование','Без цензуры','Рассуждения','Генерация изображений','Зрение','Распознавание речи','Синтез речи','Музыка и звук','Видео','Эмбеддинги','Перевод','Инструменты','Ролевые игры','Математика','3D','Другие']
-const pages={catalog:['layout-grid','Каталог','Каталог моделей'],local:['hard-drive','Установленные','Установленные'],engines:['layers','Движки','Движки'],clients:['messages-square','Клиенты','Клиенты и чаты'],chat:['message-square','Мой чат','Мой чат'],bench:['chart-column','Тесты','Тесты скорости'],skills:['zap','Скиллы','Скиллы']}
+const pages={catalog:['layout-grid','Каталог','Каталог моделей'],local:['hard-drive','Установленные','Установленные'],engines:['layers','Движки','Движки'],clients:['messages-square','Клиенты','Клиенты и чаты'],bench:['chart-column','Тесты','Тесты скорости'],skills:['zap','Скиллы','Скиллы']}
 const fitLabel={good:'Подходит',estimate:'Вероятно',tight:'Впритык',low:'Мало ОЗУ',unknown:'Уточнить'}
 const fitIcon={good:'circle-check',estimate:'circle-check',tight:'info',low:'triangle-alert',unknown:'circle-help'}
 let state,detail,sel,engine,client,ctx,mtp,active,token='',view='catalog',cat='',fit=false,query='',nextPage=1,matchIds=null
-let busy='',updating=0,seq=0,current=0,results=[],shown=0,noticeTimer,lastChat='',searchGen=0
+let busy='',updating=0,current=0,results=[],shown=0,searchGen=0
 
 let newest=false,engineFilter=null,profileKey="",autoEngine=false
-let models=new Map(),pending=new Map(),scores=[],resolved=new Set()
-function call(op,params={},onDelta){
-  return new Promise((ok,fail)=>{
-    const id=++seq
-    pending.set(id,{ok,fail,onDelta})
-    window.ipc.postMessage(JSON.stringify({...params,id,op}))
-  })
-}
-window.receive=event=>{
-  const p=pending.get(event.id)
-  if(!p)return
-  if('progress'in event){if($('checking'))$('checking').textContent=tr(event.progress)+(event.total?' · '+num(event.cur/event.total*100,1)+' %':'');else showProgress(event);return}
-  if('delta'in event){p.onDelta?.(event.delta);return}
-  pending.delete(event.id)
-  if(event.error)p.fail(Error(tr(event.error)))
-  else p.ok(event.data)
-}
-function toast(msg,timeout=5000){
-  clearTimeout(noticeTimer)
-  $('toast').hidden=false;$('toast').textContent=String(tr(msg))
-  noticeTimer=setTimeout(()=>$('toast').hidden=true,timeout)
-}
-function warn(e){toast(e?.message||String(e),11000)}
-window.addEventListener('unhandledrejection',e=>warn(e.reason))
-window.addEventListener('error',e=>warn(e.message))
-function modal(title,body){
-  $('modal').innerHTML=`<h2>${esc(tr(title))}</h2>`+body
-  if(!$('dialog').open)$('dialog').showModal()
-  $('dialog').scrollTop=0
-}
+let models=new Map(),scores=[],resolved=new Set()
 function note(msg=''){$('note').textContent=msg;$('note').hidden=!msg}
 function brand(m){
   const n=(m.name+' '+m.repo).toLowerCase()
@@ -59,7 +21,6 @@ function subtitle(m){
   return ({atomic:'AtomicChat · Uncensored',huawei:'Huawei · MACaQ-R',gsq:'Heretic v2 · Uncensored',heabsy:'Heabsy · Uncensored'})[m.id]||m.repo.split('/')[0]||tr('С диска')
 }
 function renderNav(){
-  pages.chat=active?.imageStudio?['image','Изображения','Изображения']:['message-square','Мой чат','Мой чат']
   $('nav').innerHTML=Object.entries(pages).map(([v,[i,label]])=>`<button data-view="${v}" class="${v===view?'on':''}">${ico(i)}${tr(label)}${v==='local'?'<small>'+[...models.values()].filter(m=>m.installed).length+'</small>':''}</button>`).join('')
   const counts={}
   for(const m of models.values())for(const k of m.categories)counts[k]=(counts[k]||0)+1
@@ -97,7 +58,7 @@ function setState(data,init=false){
   state=data;active=data.active;models.clear();merge(data.rows)
   if(init){sel=data.model;engine=data.engine;autoEngine=data.autoEngine===true;client=data.client;ctx=data.context;mtp=data.mtp}
   if(!models.has(sel))sel=models.keys().next().value
-  if(!data.clients.some(c=>c.id===client&&!c.blocked))client='chat'
+  if(client!=='sd-ui'&&!data.clients.some(c=>c.id===client&&!c.blocked))client='chat'
   renderNav()
 }
 function filterRows(reset=true){
@@ -220,7 +181,8 @@ async function selectModel(id,keep=false,resolveOnline=true){
     if(d.engines.find(e=>e.id===engine)?.blocked!==''||!d.engines.some(e=>!e.blocked))engine=d.engines.find(e=>!e.blocked)?.id||''
     if(engine.endsWith('strata')&&ctx<8192)ctx=8192
     if(!d.model.mtp||!d.engines.find(e=>e.id===engine)?.mtp)mtp=false
-    if(client==='codex'&&!engine.startsWith('llama-'))client='chat'
+    if(client==='sd-ui'&&d.model.kind!=='image')client=state.client||'chat'
+    if(client==='codex'&&d.model.kind==='text'&&!engine.startsWith('llama-'))client='chat'
     settings(keep)
   }
   const d=await call('details',params())
@@ -257,12 +219,11 @@ function settings(keep=false){
   if(!chosen){
     const why=(r.ext==='BASALT'||r.ext==='STRATA'?choices.find(e=>e.id===r.ext.toLowerCase())?.blocked:choices.find(e=>e.blocked)?.blocked)||tr('Автоматический запуск для этого формата пока не поддерживается.')
     fieldsHtml+=`<div class="dim">${esc(tr(why))}${/[.!?]$/.test(why)?'':'.'} ${tr('Веса можно сохранить на диск.')}</div>`
-  }else if(isText){
-    fieldsHtml+=fields(tr('Клиент'),`<select id="client" aria-label="${tr('Клиент')}" ${busy?'disabled':''}>${state.clients.map(c=>option(c.id,tr(c.name)+(clientLimit(c)?' · '+tr('недоступен'):''),client,clientLimit(c))).join('')}</select>`,btn('clientInfo','circle-help','',''))
+  }else if(isText||m.kind==='image'){
+    fieldsHtml+=fields(tr('Клиент'),`<select id="client" aria-label="${tr('Клиент')}" ${busy?'disabled':''}>${clientChoices().map(c=>option(c.id,tr(c.name)+(clientLimit(c)?' · '+tr('недоступен'):''),client,clientLimit(c))).join('')}</select>`,btn('clientInfo','circle-help','',''))
     if(client==='freehand')fieldsHtml+=`<div class="dim">${tr('FreeHand работает в Ubuntu через WSL и может выполнять команды без подтверждения.')}</div>`
-    fieldsHtml+=`<div class="split">${fields(tr('Контекст'),`<select id="ctx" aria-label="${tr('Контекст')}" ${busy?'disabled':''}>${[2048,4096,8192,16384,32768,65536,131072,262144,524288].map(n=>option(n,fmt(n),ctx,engine.endsWith('strata')&&n<8192?tr('Минимум 8K'):'')).join('')}</select>`,btn('context','circle-help','',''))}<label class="toggle" title="${m.mtp&&chosen.mtp?tr('Черновое предсказание следующих токенов'):tr('MTP не подтверждён для этой сборки')}">MTP<input type="checkbox" id="mtp" ${mtp?'checked':''} ${!m.mtp||!chosen.mtp||busy?'disabled':''}/></label></div>`
-  }else if(d.imageStudio){
-    fieldsHtml+=`<div class="dim">${tr('Генерация прямо в LLM Installer')}<br>Z-Image-Turbo + Qwen3 4B + VAE</div>`
+    if(isText)fieldsHtml+=`<div class="split">${fields(tr('Контекст'),`<select id="ctx" aria-label="${tr('Контекст')}" ${busy?'disabled':''}>${[2048,4096,8192,16384,32768,65536,131072,262144,524288].map(n=>option(n,fmt(n),ctx,engine.endsWith('strata')&&n<8192?tr('Минимум 8K'):'')).join('')}</select>`,btn('context','circle-help','',''))}<label class="toggle" title="${m.mtp&&chosen.mtp?tr('Черновое предсказание следующих токенов'):tr('MTP не подтверждён для этой сборки')}">MTP<input type="checkbox" id="mtp" ${mtp?'checked':''} ${!m.mtp||!chosen.mtp||busy?'disabled':''}/></label></div>`
+    else fieldsHtml+='<div class="dim">'+esc(tr(client==='api'?'Локальный API для изображений':client==='sd-ui'?'Локальный интерфейс движка в браузере.':client==='chat'?'Результат появится в чате.':'Клиент получит путь к готовому PNG.'))+'</div>'
   }else{fieldsHtml+=`<div class="dim">${m.kind==='embedding'?tr('Локальный API для эмбеддингов'):tr('Откроется веб-интерфейс движка на этом компьютере')}</div>`}
   let stat=est?`<div class="stats">
     <div class="statline">${isText&&chosen?`<div title="${esc(tr(est.basis))}"><small>${ico('gauge')}${saved?tr('Замер'):est.basis.startsWith('Замеры')?tr('Прошлые тесты'):tr('Оценка')}</small><b>${esc(rate||'—')} <em>${tr('ток/с')}</em></b></div>`:''}
@@ -285,8 +246,8 @@ function actions(){
   const test=same&&active.kind==='text'
   let line=supported?btn('start','play',ready?tr('Старт'):tr('Старт · скачать и запустить'),'primary'):ready?'':btn('install','download',tr('Скачать модель'),'primary')
   let extra=ready?btn('explore','folder-open',tr('Файлы')):supported?btn('install','download',tr('Скачать')):''
+  if(same&&['image','text'].includes(active.kind)&&client!=='api')line=btn('start','play',tr('Открыть клиент'),'primary')
   if(test)extra+=btn('benchmark','gauge',tr('Тест'))
-  if(same&&active.imageStudio)line=view==='chat'?'':btn('showImages','image',tr('Изображения'),'primary')
   if(active)extra+=btn('stop','square',tr('Стоп'))
   else if(supported&&detail.model.kind==='text')extra+=btn('compare','gauge',tr('Скорость'))
   $('action').innerHTML=line+(extra?'<div class="actions">'+extra+'</div>':'')
@@ -300,8 +261,8 @@ function showProgress({progress,cur,total}){
 async function run(op,key=""){
   if(busy)return
   if(op==='stop'&&!active)return
-  if(op==='start'&&detail?.model.kind==='text'&&!engine)return
-  const req={...params(),token,key}
+  if(op==='start'&&!engine)return
+  const req={...params(),token,key,skill:skillState.chat[sel]||''}
   busy=op
   settings(true)
   showProgress({progress:tr('Подготовка…')})
@@ -311,7 +272,6 @@ async function run(op,key=""){
       scores=await call('scores')
       await go('bench')
     }else if(op==='stop'){toast(tr('Сервер остановлен'))}
-    else if(reply.chat||reply.imageStudio){active=await call('status');await go('chat')}
     else toast(reply.message)
   }catch(e){warn(e)}
   finally{
@@ -321,7 +281,7 @@ async function run(op,key=""){
     setState(await call('refresh'))
     filterRows(false)
     await selectModel(sel,true)
-    if(['clients','engines','bench'].includes(view)||view==='chat'&&!active)otherView()
+    if(['clients','engines','bench'].includes(view))otherView()
   }
 }
 function item(icon,name,desc,right='',extra=''){
@@ -350,54 +310,10 @@ function otherView(){
       el.innerHTML+=item('chart-column',s.name,engineName(s.engine)+' · '+fmt(s.context)+(s.mtp?' · MTP':'')+' · '+new Date(s.ts).toLocaleString(uiLang),btn('result',null,test.rate?num(test.rate,2)+' '+tr('ток/с'):tr('Подробности'),'outline','data-id="'+i+'"'))
     })
   }
-  if(view==='chat')showChat()
-}
-function empty(icon,title,text){return `<div class="empty">${ico(icon)}<h3>${esc(title)}</h3><span class="dim">${esc(tr(text))}</span></div>`}
-function message(role,text){
-  const node=document.createElement('div')
-  node.className='msg '+role;node.textContent=text
-  $('thread').append(node);$('thread').scrollTop=$('thread').scrollHeight
-  return node
-}
-async function showChat(){
-  if(active?.imageStudio)return showImages()
-  if(active?.kind!=='text'){
-    $('other').innerHTML=empty('message-square',tr('Запусти текстовую модель'),tr('Выбери модель в каталоге, укажи «Встроенный чат» в поле «Клиент» и нажми «Старт».'))+btn('chatMode','arrow-left',tr('К выбору модели'))
-    return
-  }
-  const [msgs,names]=await Promise.all([call('messages'),call('skillChat',{model:active.id})])
-  if(view!=='chat')return
-  $('other').innerHTML=`<div class="labeled"><span class="trunc">${esc(active.name)} · ${fmt(active.context)}</span>${btn('new','plus',tr('Новый диалог'),'outline')}</div>${names.length?`<div class="chatSkill"><label for="chatSkill">${tr('Скилл')}</label><select id="chatSkill">${option('',tr('Без скилла'),'')}${names.map(n=>option(n,n,skillState.chat[active.id])).join('')}</select></div>`:''}<div id="thread"></div><div class="compose"><textarea rows="2" placeholder="${tr('Напиши сообщение')}" id="input"></textarea>${btn('send','arrow-up','','primary',`id="send" title="${tr('Отправить')}"`)}</div><div class="dim" style="padding-top:7px" id="chatNote">${tr('История хранится на этом ПК. В контекст входят последние сообщения.')}</div>`
-  if(!msgs.length)$('thread').innerHTML=empty('message-square',tr('Модель готова'),tr('Enter отправляет сообщение, Shift + Enter добавляет строку.'))
-  for(const m of msgs)message(m.role,m.content)
-  $('input').value=lastChat;$('input').focus()
-}
-async function send(){
-  const val=$('input')?.value.trim()
-  if(!val||busy)return
-  $('thread').querySelector('.empty')?.remove()
-  message('user',val);$('input').value='';lastChat=''
-  const node=message('assistant','…')
-  let accum=''
-  $('send').disabled=true;busy='chat'
-  $('send').disabled=false;$('send').dataset.do='abortChat';$('send').innerHTML=ico('square');$('send').title=tr('Остановить ответ')
-  try{
-    const reply=await call('chat',{text:val,skill:$('chatSkill')?.value||''},s=>{
-      accum+=s;node.textContent=accum
-      if($('thread'))$('thread').scrollTop=$('thread').scrollHeight
-    })
-    node.textContent=reply.answer
-    if($('chatNote'))$('chatNote').textContent=(reply.rate?num(reply.rate,2)+' '+tr('ток/с')+' · ':'')+(reply.omitted?tr('За пределами контекста осталось сообщений')+' — '+reply.omitted:tr('История сохранена на этом ПК'))
-  }catch(e){node.textContent=e.message;lastChat=val;if($('input'))$('input').value=val}
-  finally{busy='';if(preferencesOpen())drawPreferences();if($('send')){$('send').disabled=false;$('send').dataset.do='send';$('send').innerHTML=ico('arrow-up');$('send').title=tr('Отправить')}actions()}
 }
 async function go(v,c=''){
-  if(busy==='image')return toast(tr('Дождись завершения текущей операции'))
-  if(busy==='chat'&&view==='chat')return toast(tr('Дождись ответа модели'))
-  if($('input'))lastChat=$('input').value
   if(view==='skills'&&v!=='skills'){$('other').replaceChildren();$('cats').scrollTop=0}
   view=v;cat=c
-  if(active?.imageStudio)actions()
   if(['catalog','local'].includes(view)){
     $('source').value='';$('query').value='';$('quant').value='';fit=false;cancelQuery()
   }
@@ -420,7 +336,6 @@ async function click(e){
   const b=e.target.closest('button')
   if(!b||b.disabled)return
   const {do:act,view:v,cat:c,model:id,id:k}=b.dataset
-  if(busy==='image'&&!['stopImage','imageFolder','close'].includes(act))return toast(tr('Дождись завершения текущей операции'))
   if(preferencesOpen()&&(v||c||act==='sk-category')){
     setPreferences(false)
     if(v===view)return
@@ -429,8 +344,8 @@ async function click(e){
   if(v)return go(v)
   if(c)return go('catalog',c===cat?'':c)
   if(id)return selectModel(id)
-  if(['start','install','benchmark','stop','browse','default','import','chooseEngine','chooseClient','new'].includes(act)&&busy)return toast(tr('Дождись завершения текущей операции'))
-  if(['start','install','stop','benchmark','chooseEngine','chooseClient','browse','default','new'].includes(act))$('dialog').close()
+  if(['start','install','benchmark','stop','browse','default','import','chooseEngine','chooseClient'].includes(act)&&busy)return toast(tr('Дождись завершения текущей операции'))
+  if(['start','install','stop','benchmark','chooseEngine','chooseClient','browse','default'].includes(act))$('dialog').close()
   switch(act){
     case 'preferences':return setPreferences(!preferencesOpen())
     case 'prefsBack':return setPreferences(false)
@@ -452,7 +367,6 @@ async function click(e){
     case 'hardware':return hardware()
     case 'status':return modal(tr('Локальный сервер'),active?`<h3>${esc(active.name)}</h3><p>${esc(engineName(active.engine))} · ${fmt(active.context)}${active.mtp?' · MTP':''}</p><p>${esc(active.api)}</p><p>${tr('Имя модели в API')}<br><code>${esc(active.serverId)}</code></p><p>${tr('После закрытия установщика сервер продолжает работать. Нажми «Стоп», чтобы освободить память.')}</p>${btn('stop','square',tr('Стоп'),'primary')}`:`<p>${tr('Сервер LLM Installer выключен. Выбери модель, движок и клиент, затем нажми «Старт».')}</p>`)
     case 'start':case 'install':case 'stop':case 'benchmark':return run(act)
-    case 'abortChat':await call('cancel');return
     case 'cancel':await call('cancel');toast(tr('Отмена после завершения текущего шага'));return
     case 'refresh':case 'rescan':
       if(view==='skills'&&act==='refresh')return refreshSkills(true)
@@ -509,20 +423,9 @@ async function click(e){
     }
     case 'chooseEngine':profileKey='';autoEngine=false;engine=k;if(engine.endsWith('strata')&&ctx<8192)ctx=8192;await selectModel(sel,true);if(view==='engines')otherView();return
     case 'chooseClient':client=k;settings(true);if(view==='clients')otherView();return
-    case 'chatMode':client='chat';settings(true);return go('catalog')
-    case 'send':return send()
-    case 'showImages':return go('chat')
-    case 'imageFolder':return call('imageFolder')
-    case 'generateImage':return generateImage()
-    case 'stopImage':{
-      b.disabled=true
-      try{await call('stopImage')}finally{b.disabled=false}
-      return
-    }
-    case 'new':return modal(tr('Очистить диалог?'),`<p>${tr('Сохранённые сообщения этой модели будут удалены с компьютера.')}</p>`+btn('clear','trash-2',tr('Очистить'),'primary'))
-    case 'clear':if(busy)return;$('dialog').close();await call('clear');return showChat()
     case 'clientInfo':{
-      const info=state.clients.find(c=>c.id===client)
+      const info=clientChoices().find(c=>c.id===client)
+      if(detail?.model.kind==='image')return modal(info.name,'<p>'+esc(tr(info.description))+'</p>')
       return modal(tr(info.name),`<p>${esc(tr(info.description))}</p><p>${info.installed?tr('Клиент доступен на компьютере.'):tr('При первом старте установщик загрузит клиент.')}</p><p>${tr('В режиме llama.cpp совместимые текстовые модели появятся в клиенте под своими названиями. В память загружается одна модель за раз.')}</p>`)
     }
     case 'context':return modal(tr('Контекст и MTP'),`<p>${tr('Контекст — сколько токенов модель одновременно видит в запросе, истории и ответе. 32K — это 32 768 токенов. Большое окно расходует больше памяти и может замедлить обработку длинных запросов.')}</p><p>${tr('Встроенный чат хранит историю на диске и отправляет последние сообщения, которые помещаются по консервативной оценке длины. Старые сообщения остаются видны. У других клиентов свои правила сжатия истории.')}</p><p>${tr('MTP позволяет модели предложить и проверить несколько токенов за шаг. Выигрыш зависит от задач и железа. Галочка доступна только у сборок с подтверждённой поддержкой.')}</p>`)
@@ -561,7 +464,6 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||isMac&&e.metaKey)&&e.key.toLowerCase()==='f'){e.preventDefault();if(view==='skills'){$('skillSearch')?.focus();return}if(componentView()){$('componentSearch').focus();return}go('catalog');$('query').focus()}
   if(e.target.id==='componentSearch'&&e.key==='Enter'){e.preventDefault();return queryProjects()}
   if(e.key==='Enter'&&e.target.id==='query')lookup()
-  if(e.key==='Enter'&&e.target.id==='input'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}
   if(e.key==='Escape'&&e.target.id==='query')resetFilter()
   if(e.target.matches('[data-model]')&&['ArrowDown','ArrowUp'].includes(e.key)){
     e.preventDefault();const row=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling
@@ -581,7 +483,8 @@ async function init(){
   setInterval(async()=>{
     if(busy)return
     const info=await call('status')
-    if(JSON.stringify(info)!==JSON.stringify(active)){active=info;renderNav();actions();if(view==='chat')showChat()}
+    if(JSON.stringify(info)!==JSON.stringify(active)){active=info;renderNav();actions()}
   },8000)
 }
 init()
+

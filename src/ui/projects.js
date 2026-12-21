@@ -4,8 +4,15 @@ const directory={
 }
 let loadingDirectory=false,packTarget=null
 const componentView=()=>Object.hasOwn(directory,view)
+function clientChoices(){
+  const choices=[...state.clients].sort((a,b)=>Number(b.id==='chat')-Number(a.id==='chat'))
+  return detail?.model.kind==='image'&&!isMac
+    ?[...choices,{id:'sd-ui',name:'stable-diffusion.cpp Web UI',installed:true,description:'Локальный интерфейс движка в браузере.',repo:'',kinds:['image']}]
+    :choices
+}
 function clientLimit(c){
   if(c.blocked)return tr(c.blocked)
+  if(detail?.model.kind==='image')return c.kinds?.includes('image')?'':tr('Выбери текстовую модель')
   if(detail?.model.kind!=='text')return tr('Выбери текстовую модель')
   if(c.id==='codex'&&!engine.startsWith('llama-'))return tr('Требуется llama.cpp с Responses API')
   return ''
@@ -59,7 +66,7 @@ function components(){
 function showComponents(){
   if(!componentView()||!$('componentList'))return
   const p=directory[view],eng=view==='engines',manual=manualProjects(view)
-  const list=state[view]
+  const list=eng?state[view]:clientChoices()
   $('count').hidden=false
   $('count').textContent=num(list.length+manual.length)
   $('count').title=tr('Профили и другие проекты из каталогов GitHub')

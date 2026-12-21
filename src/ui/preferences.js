@@ -1,5 +1,5 @@
 // Keep the underlying view alive while settings are open, including its filters,
-// scroll position, in-progress downloads and the draft in the chat composer.
+// scroll position and in-progress downloads.
 let prefsReturnFocus=null,prefsSaving=false
 function modelDirectory(){return state.root.replace(/[\\/]+$/,'')+(isMac?'/models':'\\models')}
 function preferencesOpen(){return !$('preferences').hidden}
@@ -80,9 +80,8 @@ async function updatePrefs(patch){
       renderNav()
       filterRows(false)
       if(view==='skills')$('other').replaceChildren()
-      if(view==='chat'&&$('input'))lastChat=$('input').value
       if(detail)settings(true)
-      if($('catalog').hidden&&!componentView()&&busy!=='chat')otherView()
+      if($('catalog').hidden&&!componentView())otherView()
     }
   }finally{
     prefsSaving=false

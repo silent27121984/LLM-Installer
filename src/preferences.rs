@@ -68,6 +68,8 @@ mod tests {
         for script in [
             include_str!("ui/preferences.js"),
             include_str!("ui/app.js"),
+            include_str!("ui/common.js"),
+            include_str!("ui/harness.js"),
             include_str!("ui/versions.js"),
             include_str!("ui/projects.js"),
             include_str!("ui/skills.js"),

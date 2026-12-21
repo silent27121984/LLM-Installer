@@ -3,6 +3,8 @@ mod expanded;
 #[cfg(windows)]
 pub use expanded::{artifacts, supports_mtp};
 #[cfg(windows)]
+pub mod bridge;
+#[cfg(windows)]
 pub mod images;
 mod process;
 #[cfg(windows)]
