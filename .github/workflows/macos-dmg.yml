@@ -1,0 +1,41 @@
+name: Build macOS DMG
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/macos-dmg.yml'
+      - 'packaging/macos/**'
+
+permissions:
+  contents: read
+
+jobs:
+  disk-image:
+    name: macOS • ${{ matrix.label }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cpu: arm64
+            label: Apple-Silicon
+          - cpu: x86_64
+            label: Intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build, sign and verify the mounted disk image
+        run: bash packaging/macos/build.sh dist ${{ matrix.cpu }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macOS-${{ matrix.label }}
+          path: dist/LLM-Installer-macOS-${{ matrix.label }}.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

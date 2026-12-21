@@ -1,4 +1,7 @@
 *.sh text eol=lf
+*.swift text eol=lf
+*.yml text eol=lf
+packaging/macos/*.py text eol=lf
 *.nsi text eol=crlf
 *.rgba binary
 *.ico binary

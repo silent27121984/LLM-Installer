@@ -2,6 +2,7 @@
 /dist/
 /LLM-Installer-Setup-*.exe
 *.pkg
+*.dmg
 .DS_Store
 __pycache__/
 /LLM Installer.exe
